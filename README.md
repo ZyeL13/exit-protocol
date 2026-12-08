@@ -10,6 +10,25 @@ Know your exit before you enter. A read-only forensic terminal and risk monitor 
 4. **MONITOR** — shared watchlist, latest check time, last two stored observations, and PREVIOUS / CURRENT values side by side. **Check now** visibly requests a new check, subject to the cache and shared cooldown.
 5. **ALERT** — recorded deterioration with reasons, interpretation, and the precise previous/current pair. Price movement alone never creates an alert. Alerts appear in this page; no email or push delivery is implemented.
 
+The INSPECT dossier has sticky **OVERVIEW / POOL EVIDENCE / DATA NOTES** tabs. They organize inspection evidence; the five investigation steps remain visible in order. Use Left/Right or Home/End when a tab has focus. Below 700px, the full pool ledger uses cards with the same pool, DEX, reserve, and volume evidence; primary metrics and holder/authority facts use two columns. Assessment observations are numbered. Snapshot status stays outside the tab panels, and Jupiter stress tests, watchlist, comparisons, and alerts retain their own sections.
+
+## Market-cap test categories
+
+**Market cap is a grouping only, never a direct liquidity indicator. Categories do not rank tokens or assign a score.** Every new inspection includes `marketCapTier`, computed only from the already-returned CoinGecko `token.marketCapUsd`. The API report, mint-cache replay, and existing snapshot `evidence` JSON carry the tag; no extra request, storage column, or migration is required. Monitoring snapshots also carry the category, while assessment and alert rules keep using their existing evidence.
+
+| Market-cap tier | Exact USD interval |
+| --- | --- |
+| `<$100K` | 0 ≤ market cap < 100,000 |
+| `$100K–$500K` | 100,000 ≤ market cap < 500,000 |
+| `$500K–$1M` | 500,000 ≤ market cap < 1,000,000 |
+| `$1M–$5M` | 1,000,000 ≤ market cap < 5,000,000 |
+| `$5M–$10M` | 5,000,000 ≤ market cap < 10,000,000 |
+| `$10M–$50M` | 10,000,000 ≤ market cap ≤ 50,000,000 |
+| `>$50M` | market cap > 50,000,000 |
+| `unknown` | Missing/null, non-finite, or negative market cap; never inferred from price, reserves, volume, or fully diluted valuation. |
+
+The **MARKET CAP COMPARISON** strip is labelled **test-category distribution** and highlights only the current inspection's tier. Other categories have no test history shown; an unknown tier highlights none. It reads the report already on the page and performs no fetch or history read. It does not claim completion of the coordinator's multi-token demo matrix. Previously stored evidence may predate the tier field; it is not backfilled by this change.
+
 ## Setup and storage migration
 
 Use Node.js 22 or 24, `npm install`, and the placeholders in [`.env.example`](.env.example). Configure the existing **server-only** variables `COINGECKO_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` in the runtime environment. Never use browser/public variables for service credentials. `npm run dev` starts the console; `npm run build && npm run start` serves production locally.
@@ -103,6 +122,8 @@ npm test
 ```
 
 Tests use placeholders, fake fetch responses, and injected controlled observations. They cover H1/H2, typed errors, input handling, text bounds, M3/M4/L1, alert transitions/boundaries, pool comparability, unchanged controls, duplicate snapshots, partial failures, and the atomic RPC contract. Phase 3 fix tests additionally exercise token-first overlap, `/info` decimals fallback, real quote pacing and timeouts, slow/aborted fetches through the installed Supabase client, immediate slot release and ownership after timeout, and the clear PGRST205 schema-not-ready 503. Fix round 2 uses the installed Next `after()` request lifecycle to prove no insert before response close, the queued HTTP contract, eventual row readability through the mocked Supabase client, an independent background signal, safe failure logging, cache-hit skipping, and history/inspection overlap with synchronous commit. They do not claim a live schema test.
+
+Follow-up coverage checks just below, at, and just above every market-cap boundary, explicit unknowns, report/cache/queued-snapshot round trips, and market-cap independence from assessment and alerts. Offline React rendering covers the seven-category strip, hidden tab panels retaining all provider/pool evidence, all three exit sizes, numbered assessment observations, snapshot status, and the five-step page. These checks do not establish browser layout at 390px or deployed timing; those remain coordinator checks.
 
 Offline tests for the live runner's bounded snapshot polling and read-only helper (no real HTTP):
 

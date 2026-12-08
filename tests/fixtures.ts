@@ -1,4 +1,5 @@
 import { buildAssessment } from "../lib/analyzer";
+import { marketCapTier } from "../lib/market-cap";
 import { parseTokenInfo } from "../lib/token-info";
 import type { ExitQuote, InspectionEvidence, InspectionReport } from "../lib/types";
 import type { WatchStore } from "../lib/watch-store";
@@ -22,7 +23,7 @@ export function evidence(reserve = 120_000, inspectedAt = "2026-12-08T12:00:00.0
     metrics: { poolCount: 1, baseTokenPoolCount: 1, primaryLiquidityUsd: reserve, primaryVolume24hUsd: reserve, volumeToLiquidity: 1,
       primaryIsBaseTokenPool: true, tokenTotalReserveUsd: reserve, tokenTotalVolume24hUsd: reserve }
   };
-  return { ...data, exitQuotes: [quote], assessment: buildAssessment(data, [quote]), source: "CONTROLLED FIXTURE · NOT LIVE DATA", inspectedAt };
+  return { ...data, marketCapTier: marketCapTier(data.token.marketCapUsd), exitQuotes: [quote], assessment: buildAssessment(data, [quote]), source: "CONTROLLED FIXTURE · NOT LIVE DATA", inspectedAt };
 }
 
 export function inspection(report = evidence(), hit = false): InspectionReport {

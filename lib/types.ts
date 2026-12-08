@@ -1,3 +1,5 @@
+import type { MarketCapTier } from "./market-cap";
+
 export type PoolEvidence = {
   address: string;
   name: string;
@@ -94,6 +96,8 @@ export type Assessment = {
 };
 
 export type InspectionEvidence = InspectionData & {
+  /** CoinGecko market-cap grouping only, never a liquidity indicator or assessment input. */
+  marketCapTier: MarketCapTier;
   exitQuotes: ExitQuote[];
   assessment: Assessment;
   source: string;

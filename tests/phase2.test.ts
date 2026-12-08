@@ -36,7 +36,7 @@ function data(reserve = 14_320_000, ratio = 5.59, pools = 20): InspectionData {
 
 function report(): InspectionEvidence {
   const raw = data();
-  return { ...raw, assessment: buildAssessment(raw), exitQuotes: [], source: "test fixture", inspectedAt: "2026-12-08T10:35:00Z" };
+  return { ...raw, marketCapTier: "unknown", assessment: buildAssessment(raw), exitQuotes: [], source: "test fixture", inspectedAt: "2026-12-08T10:35:00Z" };
 }
 
 test("wSOL reference: 5.59x, $14.32M, 20 pools changes from legacy ELEVATED to OBSERVE with a reason", () => {

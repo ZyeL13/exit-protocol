@@ -3,6 +3,7 @@ import { buildAssessment } from "@/lib/analyzer";
 import { startTokenInspection, MARKET_SOURCE } from "@/lib/coingecko";
 import { getExitQuotes, withReserveContext } from "@/lib/jupiter";
 import { acquireColdSlot, CACHE_MS } from "@/lib/limits";
+import { marketCapTier } from "@/lib/market-cap";
 import { queueSnapshot } from "@/lib/snapshot";
 import type { InspectionReport } from "@/lib/types";
 
@@ -29,7 +30,8 @@ export async function inspect(address: string, signal: AbortSignal, options: { m
     const exitQuotes = quotes.map(quote => withReserveContext(quote, raw.metrics.primaryLiquidityUsd));
     signal.throwIfAborted();
     const evidence = {
-      ...raw, exitQuotes, assessment: buildAssessment(raw, exitQuotes), inspectedAt: new Date().toISOString(),
+      ...raw, marketCapTier: marketCapTier(raw.token.marketCapUsd), exitQuotes,
+      assessment: buildAssessment(raw, exitQuotes), inspectedAt: new Date().toISOString(),
       source: `${MARKET_SOURCE} + Jupiter Swap API v2 (read-only quotes)`
     };
     const expires = Date.now() + CACHE_MS;

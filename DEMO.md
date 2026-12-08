@@ -1,8 +1,10 @@
 # Demo route: BLESS → POPCAT → controlled deterioration
 
-Use **LOAD BLESS**, then **INSPECT TOKEN**; repeat with **LOAD POPCAT**. Presets fill only the mint input. Show each report's observation timestamp and cache label, primary pool's pinned row, $1,000 USDC output, and prominent quote-health conclusion beside the assessment. Market cap groups the examples; pool reserves and quotes establish the contrast. Data by CoinGecko; quotes by Jupiter.
+Use **LOAD BLESS**, then **INSPECT TOKEN**; repeat with **LOAD POPCAT**. Presets fill only the mint input. Show each report's observation timestamp and cache label, primary pool's pinned row, $1,000 USDC output, and prominent quote-health conclusion beside the assessment. Market cap groups the examples; pool reserves and quotes establish the contrast. Data by CoinGecko; quotes by Jupiter. Follow the [three-minute shot list](DEMO-VIDEO-SHOTLIST.md) for clicks and narration.
 
-**Fresh live observations — verified by the coordinator after the Phase 4 push, 2026-12-08 ~15:05 UTC (22:05 WIB).** BLESS and POPCAT inspected live against the deployed app; timestamps are the apps' `inspectedAt` values.
+## Recorded live contrast — re-verify before recording
+
+**Coordinator-verified live observations after the Phase 4 push, 2026-12-08 ~15:05 UTC (22:05 WIB). Re-verify before recording.** Timestamps below are the app's `inspectedAt` values from that run. Preserve these recorded figures; the coordinator should capture any changed numbers with a new timestamp before recording.
 
 | Token / full mint | Fresh observation UTC | Market cap | Primary reserve (both sides) | $1,000 → USDC | Status / quote health |
 | --- | --- | --- | --- | --- | --- |
@@ -11,7 +13,11 @@ Use **LOAD BLESS**, then **INSPECT TOKEN**; repeat with **LOAD POPCAT**. Presets
 
 Contrast beat for the recording: BLESS $10,000 → 2,942.79 USDC (−70.57% vs CoinGecko spot) vs POPCAT $10,000 → 10,015.25 USDC (+0.15% vs spot). BLESS $100 → 89.15 USDC (−10.85%); POPCAT $100 → 100.33 USDC (+0.33%).
 
-Historical planning reference only — **matrix 2026-12-08 ~12:00 UTC, re-verify before recording**. These figures are stale and are not current app results:
+Both recorded market caps fall in **$10M–$50M**. For the $1,000 exit, the recorded differences are **17.71% below spot** for BLESS and **0.30% above spot** for POPCAT. Quote availability and the structural status answer separate questions: BLESS was ELEVATED ATTENTION with all three quotes available. Prior coordinator cold inspections took about **5.5–6.1 seconds** (BLESS 5.64 s; POPCAT 6.13 s), not a current latency promise. Keep the loading state in the dry-run timing.
+
+## Historical planning reference
+
+Historical planning reference only — **matrix 2026-12-08 ~12:00 UTC**. These figures are stale and are not recording targets or current app results:
 
 | Token | Matrix market cap | Matrix primary reserve | Matrix $1,000 → USDC |
 | --- | --- | --- | --- |
@@ -29,4 +35,4 @@ Finish with the existing [controlled deterioration receipt](logs/phase3-deterior
 | Previous baseline | 2026-12-08T12:07:45.643Z | $12,000 | OBSERVE | Available |
 | Current deterioration | 2026-12-08T12:08:46.650Z | $8,000 | ELEVATED ATTENTION | Unavailable (controlled route loss) |
 
-**−33.333% same-pool reserve change; exactly 3 alerts:** `RESERVE_DROP`, `STATUS_ELEVATED`, `QUOTE_UNAVAILABLE`. The receipt retains each alert's reasons, timestamps, and previous/current pair. Its third unchanged observation creates **0 new alerts**. Present this as controlled evidence of the comparison rules, separate from the fresh BLESS/POPCAT observations.
+**−33.333% same-pool reserve change; exactly 3 alerts:** `RESERVE_DROP`, `STATUS_ELEVATED`, `QUOTE_UNAVAILABLE`. The receipt retains each alert's reasons, timestamps, and previous/current pair. Its third unchanged observation creates **0 new alerts**. Present this as controlled evidence of the comparison rules after the timestamped BLESS/POPCAT observations. Display the **CONTROLLED EVIDENCE — NOT LIVE MARKET DATA** label throughout this beat; open the existing receipt in a separate viewer. The production interface has no fixture selector, and its live watchlist or alert history may show different evidence.

@@ -12,7 +12,7 @@ Know your exit before you enter. A read-only forensic terminal and risk monitor 
 
 The INSPECT dossier has sticky **OVERVIEW / POOL EVIDENCE / DATA NOTES** tabs. They organize inspection evidence; the five investigation steps remain visible in order. Use Left/Right or Home/End when a tab has focus. Below 700px, the full pool ledger uses cards with the same pool, DEX, reserve, and volume evidence; primary metrics and holder/authority facts use two columns. Assessment observations are numbered. Snapshot status stays outside the tab panels, and Jupiter stress tests, watchlist, comparisons, and alerts retain their own sections.
 
-The overview pins the primary pool first, followed by up to five other pools; its bars scale against the largest shown reserve. The full ledger retains all returned pools in their original order. **LOAD wSOL / BLESS / POPCAT** fill the mint input without bundled market figures. Follow [DEMO.md](DEMO.md) for the BLESS → POPCAT → clearly labelled controlled deterioration route; fresh live numbers remain coordinator placeholders until re-verification.
+The overview pins the primary pool first, followed by up to five other pools; its bars scale against the largest shown reserve. The full ledger retains all returned pools in their original order. **LOAD wSOL / BLESS / POPCAT** fill the mint input without bundled market figures. [DEMO.md](DEMO.md) records the coordinator's 2026-12-08 22:05 WIB BLESS/POPCAT observations and the clearly labelled controlled deterioration route. **Re-verify before recording.** The [three-minute shot list](DEMO-VIDEO-SHOTLIST.md) uses those timestamped observations.
 
 ## Market-cap test categories
 
@@ -34,6 +34,19 @@ The **MARKET CAP COMPARISON** strip is labelled **test-category distribution** a
 ## Setup and storage migration
 
 Use Node.js 22 or 24, `npm install`, and the placeholders in [`.env.example`](.env.example). Configure the existing **server-only** variables `COINGECKO_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` in the runtime environment. Never use browser/public variables for service credentials. `npm run dev` starts the console; `npm run build && npm run start` serves production locally.
+
+For a clean checkout and offline verification:
+
+```bash
+git clone https://github.com/ZyeL13/exit-protocol.git
+cd exit-protocol
+npm install
+npm run typecheck
+COINGECKO_API_KEY=placeholder SUPABASE_URL=https://placeholder.invalid SUPABASE_SERVICE_ROLE_KEY=placeholder npm run build
+npm test
+```
+
+The placeholder values above are sufficient for compilation and offline tests. Running an inspection requires a working provider configuration; production monitoring also requires working Supabase configuration and the migration below. Supply runtime values through the server environment or an ignored `.env.local` based on `.env.example`.
 
 **Run the entire [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor before testing monitoring.** `token_snapshots` already exists. Phase 3 adds `watched_tokens`, `watch_alerts`, a singleton `watch_control` gate, a snapshot-lock trigger, and three service-role RPCs. New watch tables do **not** exist until this migration is applied. RLS remains enabled without public policies; RPC execution is revoked from public/anon/authenticated roles.
 
@@ -75,6 +88,16 @@ H1 defenses require no paid service:
 - A cold check is capped at **two mints**, at most **six CoinGecko reads plus two paced Jupiter quotes**. Monitoring tests only the $1,000 route needed by its deterministic rule; the full INSPECT path requests all three sizes. Market reads for the two mints run concurrently within one budget.
 
 IP limits, the cold-work guard, Jupiter pacing, and the mint cache are **per serverless instance** and reset on restart; multiple instances can weaken their protection. The durable watch gate/cap and alert uniqueness remain shared. Vercel controls its forwarded-IP header; other deployments must use trusted forwarding. No distributed inspect limiter is claimed.
+
+## Limitations
+
+- **Per-instance admission limits.** The [fixed-window limiter](lib/limits.ts) allows 10 request units per IP per 60-second window, with a 2,000-IP map. Traffic can spend 10 units just before a window resets and another 10 just after; a full map rejects new IPs until entries expire. One cold inspection/check occupies the instance's slot; competing cold work immediately returns HTTP 429. The IP-limit 429 includes `Retry-After`; the cold-slot busy response has no retry header. Cache and pacing state also reset on restart.
+- **Snapshots are queued without durable delivery.** [`after()`](lib/snapshot.ts) runs the insert after response close within the same platform invocation. `queued` confirms registration, and a cache hit reports `skipped`; neither confirms a new stored row. Platform termination can prevent the write, and no durable retry queue exists.
+- **The watchlist has two shared slots.** [Watch storage](lib/watch-store.ts) has no user accounts, expiry, or removal API. A full list blocks other mints until an administrator frees a slot. Manual and daily checks share a 60-second gate; public callers can consume that gate. Monitoring checks only the $1,000 route. The 60-second mint cache can reuse an earlier observation. Alerts appear in the page, with no email, push delivery, or continuous polling.
+- **Cold requests have limited time margin.** The [response budget](lib/budget.ts) is 9,000 ms against a 10-second function duration. Coordinator Phase 4 cold runs took about **5.5–6.1 seconds** (wSOL 5.52 s, BLESS 5.64 s, POPCAT 6.13 s); these are prior observations, not a latency guarantee. Queued inserts share the platform cap, and watch commits must finish inside the response budget.
+- **Pool and authority evidence has bounded coverage.** The [provider query](lib/coingecko.ts) reads only the first page of up to 20 pools. Absence from that page does not prove pool closure. Pool reserves include both sides; the token-total reserve is a separate provider field, not an app-computed pool sum or executable depth. Holders and mint/freeze authorities come from provider `/info`; the app does not independently inspect Solana mint accounts or Token-2022 extensions.
+- **Quotes have explicit failure categories.** [Jupiter](lib/jupiter.ts) records `no-route`, `timeout-or-unreachable`, `rate-limited`, `missing-sizing-data`, `invalid-sizing`, `invalid-response`, `service-rejected`, or `not-applicable`. HTTP 400/404 can mean no route or an invalid request; invalid JSON is classified as timeout/unreachable. An unavailable quote does not establish that selling is impossible. Quotes are time-sensitive, and the spot comparison can include fees, routing, timing, and stale prices.
+- **History and alert bounds differ by storage mode.** The development fallback retains two observations per mint (64-mint history cap) and 50 alerts in volatile memory. Production reads the latest two observations and 50 alerts, but has no database alert-retention deletion policy. These are [read limits](lib/watch-store.ts), not a 50-row database cap. The [assessment rules](lib/analyzer.ts) are transparent, uncalibrated heuristics; market-cap categories never determine liquidity health.
 
 ## Deterministic assessment and alert rules
 
@@ -128,6 +151,8 @@ npm test
 Tests use placeholders, fake fetch responses, and injected controlled observations. They cover H1/H2, typed errors, input handling, text bounds, M3/M4/L1, alert transitions/boundaries, pool comparability, unchanged controls, duplicate snapshots, partial failures, and the atomic RPC contract. Phase 3 fix tests additionally exercise token-first overlap, `/info` decimals fallback, real quote pacing and timeouts, slow/aborted fetches through the installed Supabase client, immediate slot release and ownership after timeout, and the clear PGRST205 schema-not-ready 503. Fix round 2 uses the installed Next `after()` request lifecycle to prove no insert before response close, the queued HTTP contract, eventual row readability through the mocked Supabase client, an independent background signal, safe failure logging, cache-hit skipping, and history/inspection overlap with synchronous commit. They do not claim a live schema test.
 
 Follow-up coverage checks just below, at, and just above every market-cap boundary, explicit unknowns, report/cache/queued-snapshot round trips, and market-cap independence from assessment and alerts. Offline React rendering covers the seven-category strip, hidden tab panels retaining all provider/pool evidence, all three exit sizes, numbered assessment observations, snapshot status, and the five-step page. These checks do not establish browser layout at 390px or deployed timing; those remain coordinator checks.
+
+Phase 5 coverage adds fixed-window expiry and map capacity, an eleven-request offline HTTP limit check, complete cache replay and 60-second expiry, monitor-only cache isolation, cancellation during quote pacing, actual local-store caps, provider-reserve wording, and distinct status/quote-health/evidence/limitations/action blocks across all three verdicts.
 
 Offline tests for the live runner's bounded snapshot polling and read-only helper (no real HTTP):
 

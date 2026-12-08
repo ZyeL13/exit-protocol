@@ -76,7 +76,7 @@ export function InspectionDossier({ report }: { report: InspectionReport }) {
 
     <div className="report-panel" {...panelProps("notes")}>
       <h4 className="subheading">PROVIDER EVIDENCE & DATA NOTES</h4>
-      <dl className="evidence-facts"><Fact label="Provider GT Score" value={report.tokenInfo.gtScore === null ? "N/A" : `${report.tokenInfo.gtScore.toFixed(2)} / 100`}/><Fact label="All-pool total reserve" value={money(report.token.totalReserveUsd)}/><Fact label="All-pool 24h volume" value={money(report.token.totalVolume24hUsd)}/><Fact label="/info evidence" value={report.tokenInfo.available ? "AVAILABLE" : "UNAVAILABLE"}/></dl>
+      <dl className="evidence-facts"><Fact label="Provider GT Score" value={report.tokenInfo.gtScore === null ? "N/A" : `${report.tokenInfo.gtScore.toFixed(2)} / 100`}/><Fact label="Token-total reserve (provider)" value={money(report.token.totalReserveUsd)}/><Fact label="All-pool 24h volume" value={money(report.token.totalVolume24hUsd)}/><Fact label="/info evidence" value={report.tokenInfo.available ? "AVAILABLE" : "UNAVAILABLE"}/></dl>
       <p className="source-note">GT Score is a CoinGecko field. No EXIT PROTOCOL risk score is calculated.</p>
       <p className="source-note">Source: {report.source}<br/>{report.tokenInfo.source} · {time(report.tokenInfo.fetchedAt)}</p>
       <ol className="numbered-observations">{report.tokenInfo.limitations.map((note, i) => <li key={i}>{note}</li>)}</ol>
@@ -103,6 +103,7 @@ export function ExitQuotes({ report }: { report: InspectionReport }) {
 export function AssessmentPanel({ report, comparison, watchBusy, onWatch }: { report: InspectionReport; comparison: SnapshotComparison | null | undefined; watchBusy: boolean; onWatch: () => void }) {
   return <article className={`assessment-panel ${report.assessment.status === "ELEVATED ATTENTION" ? "attention" : ""}`}>
     <Status value={report.assessment.status}/>
+    <p className="source-note assessment-scope">Status uses reserve, turnover and authority rules. Read QUOTE HEALTH for each exit size.</p>
     <div className="assessment-summary">
       <h3 className="assessment-headline">{comparison?.alerts[0]?.headline ?? report.assessment.headline}</h3>
       <section className="quote-health" aria-label="Quote health">

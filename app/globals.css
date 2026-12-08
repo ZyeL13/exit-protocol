@@ -10,11 +10,12 @@
 
 .report-head>div{min-width:0}
 .mint-presets{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px}
+.assessment-scope{margin:10px 0 0}
 .assessment-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
-.quote-health{min-width:0;border:1px solid var(--line);border-left:2px solid var(--amber);padding:16px;margin:20px 0}
-.quote-health h4{margin:0 0 10px}
-.quote-health-headline{font-size:16px;line-height:1.6;color:var(--text);margin:0 0 10px}
-.quote-health li{font-size:11px;overflow-wrap:anywhere}
+.quote-health{min-width:0;border:1px solid var(--line);border-left:2px solid var(--amber);padding:14px;margin:20px 0}
+.quote-health h4{margin:0 0 6px}
+.quote-health-headline{font-size:16px;line-height:1.45;color:var(--text);margin:0 0 8px}
+.quote-health li{font-size:11px;line-height:1.65;padding:3px 0;overflow-wrap:anywhere}
 .token-category{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin-top:14px;font-size:10px;color:var(--muted);line-height:1.8}
 .token-category strong{font-weight:500;color:var(--text);margin-left:6px}
 .tier-tag{border:1px solid var(--line);padding:4px 8px;color:var(--amber);overflow-wrap:anywhere}

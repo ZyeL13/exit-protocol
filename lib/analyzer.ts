@@ -63,7 +63,7 @@ export function buildAssessment(data: InspectionData, exitQuotes: ExitQuote[] = 
   observations.push("Pool reserve is the total of both sides of the pool, not the amount available to sell this token. Treat it as an upper-bound context figure, not executable depth.");
 
   if (data.token.totalReserveUsd !== null) {
-    observations.push(`Across all pools containing this token, CoinGecko reports ${(data.token.totalReserveUsd / 1_000_000).toFixed(2)}M in total reserves. This is also a both-sides sum across pools and must not be added to a single exit route.`);
+    observations.push(`CoinGecko reports a token-total reserve field of $${data.token.totalReserveUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}. It is reported separately from individual pool reserves; this inspection does not compute it by summing the returned pools. It cannot establish executable depth.`);
   }
 
   if (ratio === null) {

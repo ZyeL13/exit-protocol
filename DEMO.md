@@ -2,12 +2,14 @@
 
 Use **LOAD BLESS**, then **INSPECT TOKEN**; repeat with **LOAD POPCAT**. Presets fill only the mint input. Show each report's observation timestamp and cache label, primary pool's pinned row, $1,000 USDC output, and prominent quote-health conclusion beside the assessment. Market cap groups the examples; pool reserves and quotes establish the contrast. Data by CoinGecko; quotes by Jupiter.
 
-**Fresh live observations — PENDING COORDINATOR RE-VERIFICATION AFTER PUSH.** Before recording, the coordinator replaces every placeholder below using fresh BLESS/POPCAT inspections and records `inspectedAt` in UTC. Wait for the 60-second cache to expire if needed. If a quote is unavailable, record its typed reason rather than reusing an old output.
+**Fresh live observations — verified by the coordinator after the Phase 4 push, 2026-12-08 ~15:05 UTC (22:05 WIB).** BLESS and POPCAT inspected live against the deployed app; timestamps are the apps' `inspectedAt` values.
 
 | Token / full mint | Fresh observation UTC | Market cap | Primary reserve (both sides) | $1,000 → USDC | Status / quote health |
 | --- | --- | --- | --- | --- | --- |
-| BLESS `A1t2UviBYwyfYZDJyKY2W6Td8ritgsCriUDuNaAQN49S` | **[PENDING]** | **[PENDING]** | **[PENDING]** | **[PENDING]** | **[PENDING]** |
-| POPCAT `7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr` | **[PENDING]** | **[PENDING]** | **[PENDING]** | **[PENDING]** | **[PENDING]** |
+| BLESS `A1t2UviBYwyfYZDJyKY2W6Td8ritgsCriUDuNaAQN49S` | 2026-12-08T15:05:02.482Z | $32,203,538.88 | $4,622.02 | 822.92 USDC | ELEVATED ATTENTION / "All three exit sizes quoted" |
+| POPCAT `7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr` | 2026-12-08T15:05:08.748Z | $23,325,007.60 | $1,948,774.32 | 1,002.98 USDC | OBSERVE / "All three exit sizes quoted" |
+
+Contrast beat for the recording: BLESS $10,000 → 2,942.79 USDC (−70.57% vs CoinGecko spot) vs POPCAT $10,000 → 10,015.25 USDC (+0.15% vs spot). BLESS $100 → 89.15 USDC (−10.85%); POPCAT $100 → 100.33 USDC (+0.33%).
 
 Historical planning reference only — **matrix 2026-12-08 ~12:00 UTC, re-verify before recording**. These figures are stale and are not current app results:
 

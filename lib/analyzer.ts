@@ -19,7 +19,6 @@ export function buildAssessment(data: InspectionData, exitQuotes: ExitQuote[] = 
   const observations: string[] = [];
   const limitations: string[] = [];
   const liquidity = data.metrics.primaryLiquidityUsd;
-  const volume = data.metrics.primaryVolume24hUsd;
   const ratio = data.metrics.volumeToLiquidity;
   const highTurnoverNeedsAttention = ratio !== null && ratio > 5
     && ((liquidity !== null && liquidity < THIN_RESERVE_USD) || data.metrics.poolCount <= FEW_POOLS);
@@ -31,7 +30,7 @@ export function buildAssessment(data: InspectionData, exitQuotes: ExitQuote[] = 
   }
   for (const [label, authority] of [["Mint", info.mintAuthority], ["Freeze", info.freezeAuthority]] as const) {
     if (authority.state === "live") observations.push(`${info.source}: ${label.toLowerCase()} authority is still live${authority.address ? ` (${authority.address})` : ""}; ${label === "Mint" ? "additional tokens may be minted" : "token accounts may be frozen"}.`);
-    if (authority.state === "revoked") observations.push(`${info.source}: ${label.toLowerCase()} authority is reported revoked (provider value "no").`);
+    if (authority.state === "revoked") observations.push(`${info.source}: ${label.toLowerCase()} authority is reported revoked or assigned to a recognized unusable address.`);
   }
   if (info.gtScore !== null) observations.push(`${info.source}: GT Score is ${info.gtScore.toFixed(2)} / 100, a provider field; it is not an EXIT PROTOCOL risk score or a safety guarantee.`);
   if (info.honeypot !== null) observations.push(`${info.source}: honeypot flag is ${info.honeypot ? "TRUE; investigate sell restrictions" : "FALSE; this alone does not establish sellability"}.`);
@@ -40,7 +39,7 @@ export function buildAssessment(data: InspectionData, exitQuotes: ExitQuote[] = 
   if (data.metrics.poolCount === 0) {
     observations.push("No pools were returned for this token by the current CoinGecko query.");
     limitations.push("Without pool evidence, liquidity health cannot be assessed.");
-    return { status: "INSUFFICIENT DATA", observations, limitations };
+    return assessmentDetails(data, "INSUFFICIENT DATA", observations, limitations);
   }
 
   if (data.metrics.baseTokenPoolCount > 0) {
@@ -91,15 +90,41 @@ export function buildAssessment(data: InspectionData, exitQuotes: ExitQuote[] = 
   }
   limitations.push("Only the first page of up to 20 pool records is inspected; returned pool counts are not a census of all Solana pools.");
   limitations.push("Jupiter quotes are indicative, time-sensitive USDC outputs, not executed trades. The comparison assumes 1 USDC = $1; its difference from CoinGecko spot can include fees, timing, routing, or stale prices as well as trade-size impact.");
-  limitations.push("This report does not read historical snapshots, so liquidity deterioration is not measured.");
+  limitations.push("This inspection describes one point in time. The watchlist compares stored snapshots for changes.");
   limitations.push("CoinGecko pool reserve and volume fields are provider-reported market data, not guaranteed executable depth.");
 
-  const status = liquidity === null && volume === null
+  const status = liquidity === null
     ? "INSUFFICIENT DATA"
     : (liquidity !== null && liquidity < 10_000) || highTurnoverNeedsAttention
       || info.mintAuthority.state === "live" || info.freezeAuthority.state === "live" || info.honeypot === true
       ? "ELEVATED ATTENTION"
       : "OBSERVE";
 
-  return { status, observations, limitations };
+  return assessmentDetails(data, status, observations, limitations);
+}
+
+function assessmentDetails(data: InspectionData, status: Assessment["status"], observations: string[], limitations: string[]): Assessment {
+  const reserve = data.metrics.primaryLiquidityUsd;
+  const evidenceDetected: string[] = [];
+  if (data.metrics.poolCount === 0) evidenceDetected.push("CoinGecko returned no pool records.");
+  if (reserve === null) evidenceDetected.push("Primary pool reserve is unavailable; volume alone cannot support an OBSERVE verdict.");
+  if (reserve !== null && reserve < 10_000) evidenceDetected.push(`Primary pool total reserve is $${reserve.toLocaleString("en-US", { maximumFractionDigits: 2 })}, below the $10,000 attention threshold (both sides).`);
+  if (data.metrics.volumeToLiquidity !== null && data.metrics.volumeToLiquidity > 5
+    && ((reserve !== null && reserve < THIN_RESERVE_USD) || data.metrics.poolCount <= FEW_POOLS)) {
+    evidenceDetected.push(`Turnover is ${data.metrics.volumeToLiquidity.toFixed(2)}×, with ${reserve !== null && reserve < THIN_RESERVE_USD ? "reserve below $100,000" : "at most two returned pools"}.`);
+  }
+  for (const [label, value] of [["Mint", data.tokenInfo.mintAuthority], ["Freeze", data.tokenInfo.freezeAuthority]] as const) {
+    if (value.state === "live") evidenceDetected.push(`${label} authority is reported live by CoinGecko /info.`);
+  }
+  if (data.tokenInfo.honeypot === true) evidenceDetected.push("CoinGecko /info reports a positive honeypot flag.");
+  if (!evidenceDetected.length) evidenceDetected.push("No configured attention threshold fired in the available reserve, turnover, and authority evidence.");
+  return {
+    status, observations, limitations, evidenceDetected,
+    headline: status === "INSUFFICIENT DATA" ? "Reserve evidence incomplete"
+      : reserve !== null && reserve < 10_000 ? `Primary pool reserve $${reserve.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
+        : status === "ELEVATED ATTENTION" ? "Exit conditions require attention" : "No attention threshold detected",
+    interpretation: status === "INSUFFICIENT DATA" ? "The available evidence cannot establish current exit conditions. Retry when pool reserve data is available."
+      : status === "ELEVATED ATTENTION" ? "These specific conditions warrant closer inspection of liquidity and the quoted route before relying on an exit. This is a transparent heuristic, not a prediction."
+        : "The available evidence does not trigger the configured attention rules. OBSERVE does not guarantee sellability; monitor for changes between inspections."
+  };
 }

@@ -1,6 +1,9 @@
 import "server-only";
 import type { InspectionData, PoolEvidence } from "@/lib/types";
 import { parseTokenInfo, tokenDecimals } from "@/lib/token-info";
+import { ConfigurationError, InspectionTimeoutError, NotFoundError, ServiceError } from "@/lib/errors";
+import { requestSignal } from "@/lib/budget";
+import { tokenText } from "@/lib/input";
 
 // FIX 1 — base URL was mixed up: api.coingecko.com is the Demo tier
 // (x-cg-demo-api-key). An Analyst / Pro key must go to pro-api.
@@ -32,45 +35,73 @@ function humanizeDexId(id: string): string {
     .join(" ");
 }
 
-async function cg(path: string): Promise<Json> {
+async function cg(path: string, signal?: AbortSignal): Promise<Json> {
   const key = process.env.COINGECKO_API_KEY;
-  if (!key) throw new Error("COINGECKO_API_KEY is missing. Add your CoinGecko Analyst API key to .env.local.");
-  const response = await fetch(`${BASE}${path}`, {
+  if (!key) throw new ConfigurationError("COINGECKO_API_KEY is missing");
+  let response: Response;
+  try { response = await fetch(`${BASE}${path}`, {
     headers: { [KEY_HEADER]: key, "accept": "application/json" },
     cache: "no-store",
-    signal: AbortSignal.timeout(15_000)
-  });
-  if (!response.ok) {
-    if (response.status === 404) throw new Error("Token or pool data was not found by CoinGecko.");
-    if (response.status === 401) throw new Error("CoinGecko rejected the API key (401). Check the key and that the base URL matches its plan: Pro/Analyst keys use pro-api.coingecko.com.");
-    if (response.status === 429) throw new Error("CoinGecko rate limit reached. Wait briefly and try again.");
-    // Do not reflect upstream bodies: an authentication error can echo credentials.
-    throw new Error(`CoinGecko API error (${response.status}).`);
+    signal: requestSignal(signal, 8_000)
+  }); } catch (error) {
+    if (signal?.aborted || (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name))) throw new InspectionTimeoutError();
+    throw new ServiceError("Market data request failed. Retry shortly.");
   }
-  return response.json();
+  if (!response.ok) {
+    if (response.status === 404) throw new NotFoundError();
+    if (response.status === 401 || response.status === 403) throw new ConfigurationError(`CoinGecko authentication rejected (HTTP ${response.status})`);
+    if (response.status === 429) throw new ServiceError("CoinGecko rate limit reached. Wait briefly and try again.", 429);
+    // Do not reflect upstream bodies: an authentication error can echo credentials.
+    throw new ServiceError(`CoinGecko API error (${response.status}).`);
+  }
+  try { return await response.json(); }
+  catch (error) {
+    if (signal?.aborted || (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name))) throw new InspectionTimeoutError();
+    throw new ServiceError("Market data response could not be read. Retry shortly.");
+  }
 }
 
-export async function inspectToken(address: string): Promise<InspectionData> {
+/** Start all market reads together; quote sizing can proceed before pools/info finish. */
+export function startTokenInspection(address: string, signal?: AbortSignal) {
   const network = "solana";
   const infoPath = `/networks/${network}/tokens/${address}/info`;
-  const [tokenResponse, poolsResponse, infoResult] = await Promise.all([
-    cg(`/networks/${network}/tokens/${address}`),
-    // include=dex is required: pool attributes carry NO dex field.
-    // The DEX name lives in the `included` array (type "dex").
-    cg(`/networks/${network}/tokens/${address}/pools?page=1&include=dex`),
-    // Optional evidence must not take a valid market-data inspection down.
-    cg(infoPath).then(
-      (response) => ({ response, reason: undefined }),
-      (error: unknown) => ({ response: null, reason: error instanceof Error && error.name !== "TimeoutError"
-        ? error.message : "request timed out or failed" })
-    )
-  ]);
+  const tokenResponse = cg(`/networks/${network}/tokens/${address}`, signal);
+  // include=dex is required: pool attributes carry NO dex field.
+  // The DEX name lives in the `included` array (type "dex").
+  const poolsResponse = cg(`/networks/${network}/tokens/${address}/pools?page=1&include=dex`, signal);
+  // Optional evidence must not take a valid market-data inspection down.
+  const tokenInfo = cg(infoPath, signal).then(
+    response => parseTokenInfo(response, `${MARKET_SOURCE} /info`, `${BASE}${infoPath}`),
+    (error: unknown) => parseTokenInfo(null, `${MARKET_SOURCE} /info`, `${BASE}${infoPath}`,
+      error instanceof ServiceError ? error.message : "request timed out or failed")
+  );
+  const token = tokenResponse.then(async response => {
+    const row = attrs(response.data);
+    const decimalsFromToken = tokenDecimals(row.decimals);
+    // Wait for optional /info only when the token response lacks usable decimals.
+    const decimalsFromInfo = decimalsFromToken === null ? tokenDecimals((await tokenInfo).providerAttributes?.decimals) : null;
+    return {
+      address,
+      name: tokenText(String(row.name ?? row.name_en ?? "Unknown token")),
+      symbol: tokenText(String(row.symbol ?? "UNKNOWN").toUpperCase()),
+      decimals: decimalsFromToken ?? decimalsFromInfo,
+      decimalsSource: decimalsFromToken !== null ? "token" as const : decimalsFromInfo !== null ? "info" as const : null,
+      priceUsd: numberOrNull(row.price_usd),
+      marketCapUsd: numberOrNull(row.market_cap_usd),
+      totalReserveUsd: numberOrNull(row.total_reserve_in_usd),
+      totalVolume24hUsd: numberOrNull(row.volume_usd?.h24)
+    };
+  });
+  const data = Promise.all([tokenResponse, token, poolsResponse, tokenInfo]).then(([response, readyToken, pools, info]) =>
+    inspectionData(response, readyToken, pools, info));
+  return { token, data };
+}
 
-  const token = attrs(tokenResponse.data);
-  const tokenInfo = parseTokenInfo(infoResult.response, `${MARKET_SOURCE} /info`, `${BASE}${infoPath}`, infoResult.reason);
-  const decimalsFromToken = tokenDecimals(token.decimals);
-  const decimalsFromInfo = tokenDecimals(tokenInfo.providerAttributes?.decimals);
+export function inspectToken(address: string, signal?: AbortSignal): Promise<InspectionData> {
+  return startTokenInspection(address, signal).data;
+}
 
+function inspectionData(tokenResponse: Json, token: InspectionData["token"], poolsResponse: Json, tokenInfo: InspectionData["tokenInfo"]): InspectionData {
   // FIX 2 — resolve DEX names from `included`, fallback to the
   // relationships.dex id (e.g. "raydium-clmm" -> "Raydium Clmm").
   const dexNames = new Map<string, string>();
@@ -103,7 +134,7 @@ export async function inspectToken(address: string): Promise<InspectionData> {
       volume24hUsd: numberOrNull(a.volume_usd?.h24 ?? a.volume_24h_usd),
       priceUsd: numberOrNull(a.base_token_price_usd ?? a.price_usd),
       transactions24h: buys !== null && sells !== null ? buys + sells : null,
-      isBaseTokenPool: typeof baseId === "string" && baseId === `solana_${address}`
+      isBaseTokenPool: typeof baseId === "string" && baseId === `solana_${token.address}`
     };
   }).sort((a, b) => (b.liquidityUsd ?? -1) - (a.liquidityUsd ?? -1));
 
@@ -117,23 +148,13 @@ export async function inspectToken(address: string): Promise<InspectionData> {
   const primary = (basePools[0] ?? pools[0]) ?? null;
   const primaryLiquidity = primary?.liquidityUsd ?? null;
   const primaryVolume = primary?.volume24hUsd ?? null;
-  const tokenTotalReserve = numberOrNull(token.total_reserve_in_usd);
-  const tokenTotalVolume = numberOrNull(token.volume_usd?.h24);
+  const tokenTotalReserve = token.totalReserveUsd;
+  const tokenTotalVolume = token.totalVolume24hUsd;
 
-  if (!tokenResponse.data && pools.length === 0) throw new Error("No token or pool data found for this address.");
+  if (!tokenResponse.data && pools.length === 0) throw new NotFoundError("No token or pool data found for this address.");
 
   return {
-    token: {
-      address,
-      name: String(token.name ?? token.name_en ?? "Unknown token"),
-      symbol: String(token.symbol ?? "UNKNOWN").toUpperCase(),
-      decimals: decimalsFromToken ?? decimalsFromInfo,
-      decimalsSource: decimalsFromToken !== null ? "token" : decimalsFromInfo !== null ? "info" : null,
-      priceUsd: numberOrNull(token.price_usd),
-      marketCapUsd: numberOrNull(token.market_cap_usd),
-      totalReserveUsd: tokenTotalReserve,
-      totalVolume24hUsd: tokenTotalVolume
-    },
+    token,
     tokenInfo,
     pools,
     metrics: {

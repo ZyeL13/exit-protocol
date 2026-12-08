@@ -178,7 +178,8 @@ test("snapshot storage skips missing environment without making a request", asyn
   globalThis.fetch = async () => { throw new Error("must not fetch"); };
   const result = await storeSnapshot(report());
   assert.equal(result.status, "skipped");
-  assert.match(result.reason, /SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(result.reason, /Service configuration error/);
+  assert.doesNotMatch(result.reason, /SUPABASE/);
 });
 
 test("snapshot writes exactly one schema-matching row with full evidence, entirely server-side", async () => {

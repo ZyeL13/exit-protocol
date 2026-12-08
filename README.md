@@ -1,66 +1,100 @@
 # EXIT PROTOCOL
 
-Know your exit before you enter. Phase 2 is a read-only Solana token liquidity inspection console: deterministic evidence, token authority and holder observations, Jupiter quotes for $100 / $1,000 / $10,000 exits, and optional Supabase snapshots. The interface uses a retro terminal style.
+Know your exit before you enter. A read-only forensic terminal and risk monitor for Solana token exits. Investigate the evidence, request indicative USDC exit quotes, then compare observations for deterioration. No EXIT PROTOCOL risk score is calculated.
 
-## Setup
+## Investigation flow
 
-Use Node.js 22 or 24 and npm. Install dependencies and create local configuration using the placeholders in [`.env.example`](.env.example):
+1. **INSPECT** — paste a mint; gather CoinGecko token, pool, holder, authority, and market evidence. Relative reserve bars keep pool context visible with the **both sides** qualifier beside the number.
+2. **STRESS TEST** — Jupiter quote-only requests for $100 / $1,000 / $10,000 inputs valued at CoinGecko spot. Each size shows availability, output, route evidence, and **Difference vs CoinGecko spot**, with absolute **above/below** wording.
+3. **ASSESSMENT** — OBSERVE / ELEVATED ATTENTION / INSUFFICIENT DATA, headline, **Evidence detected**, and plain-language **Interpretation**. Expand the observations for sources and limitations.
+4. **MONITOR** — shared watchlist, latest check time, last two stored observations, and PREVIOUS / CURRENT values side by side. **Check now** visibly requests a new check, subject to the cache and shared cooldown.
+5. **ALERT** — recorded deterioration with reasons, interpretation, and the precise previous/current pair. Price movement alone never creates an alert. Alerts appear in this page; no email or push delivery is implemented.
 
-```bash
-npm install
-cp .env.example .env.local
-```
+## Setup and storage migration
 
-For CoinGecko Analyst / Pro access, set `COINGECKO_API_KEY` in `.env.local`. The default base is `https://pro-api.coingecko.com/api/v3/onchain`, with the server-side `x-cg-pro-api-key` header. An alternate `COINGECKO_BASE_URL` uses `x-cg-demo-api-key`. Keep credentials out of source files and browser environment variables.
+Use Node.js 22 or 24, `npm install`, and the placeholders in [`.env.example`](.env.example). Configure the existing **server-only** variables `COINGECKO_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` in the runtime environment. Never use browser/public variables for service credentials. `npm run dev` starts the console; `npm run build && npm run start` serves production locally.
 
-Run against the public GeckoTerminal stand-in with a dummy key for local testing:
+**Run the entire [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor before testing monitoring.** `token_snapshots` already exists. Phase 3 adds `watched_tokens`, `watch_alerts`, a singleton `watch_control` gate, a snapshot-lock trigger, and three service-role RPCs. New watch tables do **not** exist until this migration is applied. RLS remains enabled without public policies; RPC execution is revoked from public/anon/authenticated roles.
 
-```bash
-COINGECKO_BASE_URL=https://api.geckoterminal.com/api/v2 COINGECKO_API_KEY=dummy npm run dev
-```
+Inspection storage is **eventual and fails soft**. A cold inspect with storage configured returns `snapshotStorage.status: "queued"` as soon as evidence, quotes, and assessment are ready. Next.js `after()` starts the insert **after the response closes**. Queued confirms registration, not a stored row; the response does not later change to `stored`. A missing storage configuration returns `skipped`, and a registration failure returns `failed` without delaying the evidence. Write failures are logged server-side with safe mint/timestamp and storage-status metadata. A **cache hit never queues or inserts another snapshot**. Names and symbols are truncated to 100 characters before rendering and storage. Configuration details stay in server logs; client errors contain generic service messages.
 
-Otherwise run `npm run dev` after configuring `.env.local`. Open http://localhost:3000 and enter a Solana mint. The built-in demo address is wrapped SOL: `So11111111111111111111111111111111111111112`.
+The installed Next.js **15.5.29** exports `after()` from `next/server`; its callback is registered with the request's `waitUntil` and runs on response close. This is the only background persistence mechanism. If Vercel terminates or freezes the instance before the callback runs or completes, the snapshot may not land. Executed write failures are logged; an instance stopped before execution cannot log or retry. There is no durable retry queue. The coordinator must verify row landing by mint and `inspected_at`, including on Vercel after deployment. **`after()` does not extend the 10-second function duration limit.**
 
-Jupiter quotes require no key. The server paces keyless requests at slightly more than two seconds apart. An inspection takes several seconds while it gathers the three quotes; each failed size remains visible with a reason.
+Monitoring uses durable storage when configured. A storage/schema failure is an explicit error and never silently switches modes. When **both storage variables are absent and NODE_ENV is not production**, a labelled **local fallback** uses volatile process memory: two watch slots, up to two observations per mint (64-mint history cap), and 50 alert records. It is isolated per process and lost on restart. Production requires working storage for monitoring. The UI and API expose their storage mode.
 
-For optional snapshot storage, create the table using [`supabase/schema.sql`](supabase/schema.sql) and set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server environment. These variables have blank placeholders in `.env.example`. The existing schema enables RLS without public policies. Only server code creates the Supabase client, and it writes one row per successful inspect with the full report evidence in JSONB. Missing environment, authentication failures, rejected inserts, and timeouts return an explicit `snapshotStorage` status while preserving the inspection response. A stored snapshot does not mean this report queries history.
+The watchlist is shared by visitors. Two active mints are permitted, enforced atomically in the database. There is no account model or removal API in this phase; the coordinator can set `active=false` in the SQL Editor to free a slot.
 
-## How CoinGecko API is used
+## APIs and reliability
 
-All market requests are server-side, `no-store`, on network `solana`. These paths are relative to the Onchain base above:
-
-| Endpoint | Purpose |
+| Endpoint | Behavior |
 | --- | --- |
-| `GET /networks/solana/tokens/{address}` | Token name, symbol, USD spot price, decimals, market cap, total reserves and 24h volume. Spot price and decimals determine sell amounts. |
-| `GET /networks/solana/tokens/{address}/pools?page=1&include=dex` | Up to 20 pool records: total reserve, volume, activity, and base/quote relationships. Resolve DEX names from `included`. Prefer the largest pool with the inspected token as its base; label a largest-overall fallback. |
-| `GET /networks/solana/tokens/{address}/info` | Provider holder count, top-10 supply share, mint/freeze authority, GT Score and honeypot flag; also fallback decimals. Missing or unknown values remain `N/A` with limitation notes. Failure of this endpoint preserves market evidence. |
+| `POST /api/inspect` | JSON `{ "address": "<Solana mint>" }`; full evidence and three quote sizes, snapshot `queued` for writing after response close (or explicit `skipped` / `failed`). |
+| `POST /api/watch` | Same validated mint body; add/reactivate a shared watch. An already active mint succeeds without duplication. Full capacity is HTTP 409. |
+| `GET /api/watch` | Up to two watched mints with latest status, last check, last two observations, comparisons, and latest 50 alerts. No market-data reads. |
+| `POST /api/watch/check` | Check every active watched mint, compare stored observations, commit a new snapshot and alerts in one transaction per mint. No body is required. |
+| `GET /api/watch/cron` | Daily Vercel Cron adapter to the same bounded check implementation. The manual API remains POST. |
 
-Public GeckoTerminal has corresponding paths and response shapes at `https://api.geckoterminal.com/api/v2`. Reports explicitly label that stand-in when used.
+All endpoints use `no-store` responses. Invalid/non-JSON POST bodies and invalid base58 input return HTTP 400. Typed not-found errors map to 404. Inspection timeout returns JSON HTTP 408 with **"Inspection timed out, retry shortly."** instead of waiting for a platform 504.
 
-Data by CoinGecko.
+An inspect/check has **one 9,000 ms response budget**, including queue waits, upstream reads, and synchronous watch commits. The inspect snapshot insert is outside this response budget and critical path. All three CoinGecko reads start together and each uses at most 8,000 ms. Jupiter quotes start as soon as the token response supplies spot price and decimals, while pools and optional `/info` continue concurrently. Only missing token decimals require waiting for the `/info` fallback. Each Jupiter request uses at most **3,000 ms**, with starts paced **2,100 ms** apart through the shared queue. Complete pool evidence is attached to the quotes before assessment and snapshot queuing. `maxDuration` remains **10 seconds**.
 
-Computed scores/labels, assessment observations, turnover rules, and price-impact comparisons are ours, not CoinGecko fields. GT Score is a labelled CoinGecko provider field. EXIT PROTOCOL does not create a 0–100 risk score. Holder accounts can include pools and custodians, so top-10 share is descriptive evidence rather than an owner-level rug probability.
+Storage uses its **enclosing budget signal only**, with no shorter per-fetch timeout. The `after()` callback creates a fresh 9,000 ms budget so the completed response's aborted signal cannot cancel its insert; the platform's shared 10-second cap may end it sooner. Watch reads and commits keep the original response budget signal. An offline probe of a 3,500 ms storage override reproduced a retry: the installed Supabase client did not recognize the hidden `TimeoutError` as cancellation and settled at 4,530 ms despite a 3,800 ms parent abort. With the override removed, actual client builders settled at about 3,500 ms when a parent controller aborted at 3,500 ms, without retrying. The response deadline remains 9,000 ms; 3,500 ms is the controlled abort-test timing, not a storage timeout setting.
 
-## How Solana is used
+The coordinator's **pre-fix live** wSOL measurement was token **2,086 ms**, all CoinGecko evidence ready **2,356 ms**, quotes ready **6,555 ms**, and insert done **8,808 ms**; the HTTP request timed out at **9,077 ms**. The insert alone took about **2,253 ms**. Queuing removes that insert from the response critical path: evidence and quotes still determine response time, and the row lands afterward. These are pre-fix observations, not a claim of post-fix live performance. The updated offline scheduling fixture uses token **2,100 ms**, pools **4,000 ms**, `/info` **3,500 ms**, three **2,000 ms** quotes, **2,100 ms** pacing, and an insert delayed **2,250 ms** after response close; its diagnostic records response and landing times separately. The coordinator must remeasure cold wSOL/Fartcoin; the live runner retains **<9,800 ms** for the HTTP response.
 
-Input addresses identify Solana mainnet SPL token mints. CoinGecko pool relationships distinguish the inspected mint's base-token pools from pools where it is a quote asset. SPL decimals come from the token response, falling back to `/info`; missing decimals prevent a quote instead of assuming 6 or 9.
+That offline fixture measured **8,351 ms to the queued response** and **10,617 ms to snapshot completion**, with zero insert requests before response close. The fixture deliberately models three slow quotes; its total exceeds a 10-second platform cap even though the response clears the application deadline. It proves scheduling and eventual insertion in the local lifecycle, not Vercel survival or live latency.
 
-The server calls **only** `GET https://api.jup.ag/swap/v2/order` with `inputMint`, USDC `outputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, and integer `amount`. It omits `taker`, which the [current v2 documentation](https://developers.jup.ag/docs/swap) defines as quote-only; the verified response has `transaction: null`.
+During a watch check, each mint's **history read and fresh inspection start together**. Comparison waits for both; the commit RPC remains synchronous and the response reports committed results. Its shape is list → claim the 60-second gate → `max(history, inspect)` → compare → commit. List/claim/storage latency and a cold provider path can still exhaust 9,000 ms; overlap does not guarantee a cold check will meet the deadline. Aborting the budget immediately frees the cold slot, even if old work has not settled, and its eventual cleanup cannot release a newer request's slot. A timed-out check may have committed one mint before another timed out; refresh history to see successful per-mint commits. Supabase transactions keep each mint's snapshot and alerts together.
 
-- Input base units = floor(`sell USD / CoinGecko spot USD × 10^decimals`), calculated with integer arithmetic and checked against Solana's u64 amount limit.
-- Output USDC = `outAmount / 10^6`. Execution price = output USDC / actual input tokens.
-- Implied impact versus spot = `(spot − execution price) / spot × 100`. Positive means below spot; negative means above spot. This is our spot comparison, distinct from Jupiter's own `priceImpactPct` field.
-- Each size shows output, implied price, impact, router and any route/DEX labels, alongside CoinGecko's primary reserve and size/reserve ratio. Plain-language comparison explains why reserve context cannot predict a routed output.
+H1 defenses require no paid service:
 
-The comparisons assume 1 USDC = $1. Provider timing, fees, price movement, routing and trade size can all contribute to the observed difference. Quotes are time-sensitive indications. The app has no wallet connection, signing, transactions, or trade execution.
+- Shared per-IP limit of **10 request units per minute**: inspect/add/list cost 1; check/cron cost 2 even if one or zero mints are watched. HTTP 429 includes Retry-After for this limit.
+- **60-second per-mint in-memory cache**, max 64 entries. Full inspect may satisfy a watch check; a monitor-only result cannot replace the three-size inspect. One cold inspection/check per process rejects competing cold work with HTTP 429 instead of growing a quote backlog.
+- **60-second shared check gate in Supabase**, common to manual checks, cron, and instances. Repeat checks return `cached: true` and do no provider work, snapshot insert, or alert insert. This is a cooldown response, not a new observation.
+- A cold check is capped at **two mints**, at most **six CoinGecko reads plus two paced Jupiter quotes**. Monitoring tests only the $1,000 route needed by its deterministic rule; the full INSPECT path requests all three sizes. Market reads for the two mints run concurrently within one budget.
 
-## Deterministic turnover rule
+IP limits, the cold-work guard, Jupiter pacing, and the mint cache are **per serverless instance** and reset on restart; multiple instances can weaken their protection. The durable watch gate/cap and alert uniqueness remain shared. Vercel controls its forwarded-IP header; other deployments must use trusted forwarding. No distributed inspect limiter is claimed.
 
-Phase 1 incorrectly elevated wSOL at 5.59× daily turnover despite a $14.32M primary reserve and 20 returned pools. High turnover now raises attention only when **turnover > 5× and either primary total reserve < $100,000 or at most two pool records were returned**. The $100,000 threshold means the largest simulated $10,000 exit equals 10% of both-side reserves; at most two returned pools is a narrow route-diversity proxy. These prototype heuristics are transparent and tested, not statistically calibrated risk estimates or proof of wash trading.
+## Deterministic assessment and alert rules
 
-Reserves below $10,000 still raise attention independently. Provider-reported live mint/freeze authority or a positive honeypot flag also raise attention. Concentration and GT Score remain labelled observations. The status can be `INSUFFICIENT DATA`, `OBSERVE`, or `ELEVATED ATTENTION`.
+No pools or a null primary reserve → **INSUFFICIENT DATA**, even when volume is present. Otherwise attention is triggered by reserve **< $10,000**, provider-reported live mint/freeze authority, a positive honeypot flag, or **turnover >5× AND (primary reserve <$100,000 OR ≤2 returned pools)**. Exactly 5× does not trigger. System Program and the recognized incinerator authority are treated as unusable/revoked; missing authority remains unknown. OBSERVE means no configured attention threshold fired; it does not guarantee sellability. These heuristics are transparent and uncalibrated.
 
-## Verification
+Each stored alert has mint, rule, headline, evidence bullets, interpretation, previous and current values, observation timestamps, and creation timestamp:
+
+| Rule | Deterministic trigger |
+| --- | --- |
+| `RESERVE_DROP` | Same primary pool, positive known previous reserve, non-negative known current reserve, decrease **≥25%**. `(current − previous) / previous × 100`. Pool switches are labelled and excluded from this percentage. |
+| `STATUS_ELEVATED` | **OBSERVE → ELEVATED ATTENTION**. Includes the current assessment's underlying evidence. |
+| `PRIMARY_POOL_DISAPPEARED` | Previous primary address is absent from the current returned pool set. A different primary with the old pool still returned does not fire. |
+| `QUOTE_UNAVAILABLE` | The $1,000 quote changes **available → unavailable**. Missing/not-checked quote fields do not establish route loss. Service failures are shown as possible causes; this is not proof selling is impossible. |
+
+First observations establish a baseline; unchanged evidence emits no alert. Comparisons require the same mint and a strictly newer timestamp. Database uniqueness on mint/rule/previous/current timestamps makes replay idempotent. Snapshot commits use a mint lock and compare-and-commit check; a concurrent changed history is an explicit retry error. A cached inspect already stored before a watch check is compared to its previous snapshot without inserting the same point again; missing alerts for that pair are inserted idempotently. Alerts retain their original pair even after a later unchanged observation becomes latest.
+
+Pool evidence is only the first page of up to 20 records, not a census. A pool absent from this query may have moved down the rankings. Comparing different pool reserves would be misleading, so it is not done. Reserve means **total of both sides**, not executable token-side liquidity.
+
+## Data sources and quote math
+
+CoinGecko Analyst/Pro defaults to `https://pro-api.coingecko.com/api/v3/onchain` with the server-side `x-cg-pro-api-key` header. Relative paths on `solana`:
+
+- `/networks/solana/tokens/{mint}`: spot price, decimals, name/symbol, market cap, reserves/volume.
+- `/networks/solana/tokens/{mint}/pools?page=1&include=dex`: reserves, volume, DEX names from included data, and base/quote relationships. The primary is the largest returned base-token pool, falling back explicitly to the largest overall pool.
+- `/networks/solana/tokens/{mint}/info`: holders, top-10 share, authorities, GT Score, honeypot, and fallback decimals. Optional evidence fails soft; unknown stays unknown. GT Score is a labelled provider field, not an EXIT PROTOCOL score. Holder accounts may include pools, programs, and custodians.
+
+For public GeckoTerminal development testing, `COINGECKO_BASE_URL=https://api.geckoterminal.com/api/v2 COINGECKO_API_KEY=dummy npm run dev` uses its corresponding paths and labels the stand-in. Live coordinator verification uses the actual Pro API.
+
+Jupiter calls only `GET https://api.jup.ag/swap/v2/order` with `inputMint`, USDC `outputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, and integer `amount`. Omitting `taker` is quote-only per the [Jupiter v2 docs](https://developers.jup.ag/docs/swap). There is no signing, wallet connection, or execution path.
+
+Input units = floor(`sell USD / spot USD × 10^decimals`), computed with integer arithmetic and checked against Solana's u64 limit. Output = `outAmount / 10^6` USDC; implied execution price = output / actual rounded input tokens. **Difference vs CoinGecko spot** stores `(spot − execution price) / spot × 100` internally, displaying absolute above/below wording. An above-spot result is not a guaranteed premium; timing, routing, fees, market movement, and the 1 USDC = $1 assumption affect the comparison. Each unavailable size keeps its reason.
+
+Data by CoinGecko. Assessments, comparisons, and alert rules are computed by EXIT PROTOCOL.
+
+## Hobby scheduling
+
+**Yes — daily Vercel Cron is included in Hobby.** [`vercel.json`](vercel.json) configures `0 0 * * *` (UTC) at `/api/watch/cron`. The [official Cron usage/pricing docs](https://vercel.com/docs/cron-jobs/usage-and-pricing) limit Hobby cron expressions to once per day and per-hour accuracy: this can run anywhere from 00:00 to 00:59 UTC. The [management docs](https://vercel.com/docs/cron-jobs/manage-cron-jobs) confirm GET invocation, the same function-duration limit, and no automatic retry. More frequent monitoring remains the visible **Check now** button; this daily cadence is not continuous protection.
+
+Cron becomes active only after a production deployment, if enabled in the project. No deployment or cron execution is claimed in this change. No new secret is required: the GET adapter is public, like the manual POST, and uses identical limits plus the durable cooldown. Its headers are not treated as authentication. A public request can consume the cooldown and make the scheduled invocation a no-op. Observe last check time and refresh/run manually after an error. No email or push notification is sent.
+
+## Verification and coordinator-only runners
 
 ```bash
 npm run typecheck
@@ -68,6 +102,30 @@ npm run build
 npm test
 ```
 
-Regression tests cover the wSOL reference, thin pools, turnover boundaries, actual `/info` field shapes and missing evidence, exact base units, successful and unavailable Jupiter sizes, the optional `/info` fallback, primary pool/DEX selection, and snapshot success/fail-soft paths using fake data and placeholder credentials. No real service key is used in tests.
+Tests use placeholders, fake fetch responses, and injected controlled observations. They cover H1/H2, typed errors, input handling, text bounds, M3/M4/L1, alert transitions/boundaries, pool comparability, unchanged controls, duplicate snapshots, partial failures, and the atomic RPC contract. Phase 3 fix tests additionally exercise token-first overlap, `/info` decimals fallback, real quote pacing and timeouts, slow/aborted fetches through the installed Supabase client, immediate slot release and ownership after timeout, and the clear PGRST205 schema-not-ready 503. Fix round 2 uses the installed Next `after()` request lifecycle to prove no insert before response close, the queued HTTP contract, eventual row readability through the mocked Supabase client, an independent background signal, safe failure logging, cache-hit skipping, and history/inspection overlap with synchronous commit. They do not claim a live schema test.
 
-[`logs/sol-phase2-verdict.md`](logs/sol-phase2-verdict.md) records the installation, build, regression and live inspection results. Live market values change over time.
+Offline tests for the live runner's bounded snapshot polling and read-only helper (no real HTTP):
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p '*_test.py' -v
+```
+
+After applying the SQL, export fresh credentials into the process environment using the coordinator's own authorized mechanism. These runners never look up credentials or import connector helpers. Start from this directory; do not paste keys in command arguments or files:
+
+```bash
+python3 tests/live-phase3.py
+# Optional later: a second fresh market observation rather than an immediate cached check.
+python3 tests/live-phase3.py --fresh-second
+```
+
+The runner starts/terminates only its own loopback production server (port 3103), performs timed cold wSOL/Fartcoin inspects (expected OBSERVE; actual evidence may change), asserts `snapshotStorage.status == "queued"`, then polls `token_snapshots` by exact mint and `inspected_at` through `tests/supabase_read.py`. The poll allows **10 seconds**, bounds each read by the remaining wait (at most 3 seconds), and fails clearly if the row never appears. HTTP wall time and subsequent snapshot landing time are recorded separately. It adds both mints to the shared watchlist, checks twice, and records `logs/live-phase3-results.json`. The HTTP wall-time target is **<9,800 ms**, with a **9,000 ms application deadline** against a 10,000 ms platform budget. Cached repeats must not add alerts. A fresh second observation must not create an alert when the monitored evidence is unchanged. The two slots must be empty or already assigned to wSOL/Fartcoin. Existing watch state and alert rows are preserved.
+
+Controlled **two-snapshot deterioration** proof using the actual local fallback store and check implementation (no real market requests; allow about 125 seconds for real cooldowns):
+
+```bash
+env -u SUPABASE_URL -u SUPABASE_SERVICE_ROLE_KEY NODE_ENV=test node --conditions=react-server --import tsx tests/deterioration-proof.ts
+```
+
+The clearly labelled fixture is **$12,000 / OBSERVE / quote available → $8,000 / ELEVATED ATTENTION / quote unavailable** in the same pool: **−33.3333%**, producing three alert rows with reasons and the pair side by side. A third unchanged observation must produce zero new alerts. Receipt: `logs/phase3-deterioration-proof.json`. To exercise real Supabase transactions with synthetic evidence, use the same node command with `--supabase` and process-env credentials, in an isolated database/watchlist with a free slot and no existing fixture history. This is explicitly controlled evidence, never a live token claim. The standard local proof does not require schema or credentials.
+
+See [`logs/sol-phase3-verdict.md`](logs/sol-phase3-verdict.md) for the coordinator's original findings, [`logs/sol-phase3-fix-verdict.md`](logs/sol-phase3-fix-verdict.md) for round 1, and [`logs/sol-phase3-fix2-verdict.md`](logs/sol-phase3-fix2-verdict.md) for the eventual-storage fix and current verification limits.

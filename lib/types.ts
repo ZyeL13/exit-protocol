@@ -72,7 +72,7 @@ export type ExitQuote = {
   spotValueUsd: number | null;
   outputUsdc: number | null;
   executionPriceUsd: number | null;
-  /** (CoinGecko spot - implied execution price) / spot * 100. Negative means above spot. */
+  /** Difference vs CoinGecko spot: (spot - execution) / spot * 100; display absolute value with above/below wording. */
   priceImpactVsSpotPct: number | null;
   router: string | null;
   routeLabels: string[];
@@ -86,6 +86,9 @@ export type ExitQuote = {
 
 export type Assessment = {
   status: "INSUFFICIENT DATA" | "OBSERVE" | "ELEVATED ATTENTION";
+  headline: string;
+  evidenceDetected: string[];
+  interpretation: string;
   observations: string[];
   limitations: string[];
 };
@@ -98,8 +101,67 @@ export type InspectionEvidence = InspectionData & {
 };
 
 export type SnapshotStorage = {
-  status: "stored" | "skipped" | "failed";
+  status: "queued" | "stored" | "skipped" | "failed";
   reason: string;
 };
 
-export type InspectionReport = InspectionEvidence & { snapshotStorage: SnapshotStorage };
+export type InspectionReport = InspectionEvidence & {
+  snapshotStorage: SnapshotStorage;
+  cache: { hit: boolean; expiresAt: string };
+};
+
+export type SnapshotPoint = {
+  mint: string;
+  name: string;
+  symbol: string;
+  inspectedAt: string;
+  primaryPool: string | null;
+  poolAddresses: string[];
+  primaryReserveUsd: number | null;
+  status: Assessment["status"];
+  quote1000: "available" | "unavailable" | "not checked";
+  quoteReason: string | null;
+  assessmentEvidence: string[];
+};
+
+export type AlertRule = "RESERVE_DROP" | "STATUS_ELEVATED" | "PRIMARY_POOL_DISAPPEARED" | "QUOTE_UNAVAILABLE";
+export type WatchAlert = {
+  id: string;
+  mint: string;
+  rule: AlertRule;
+  headline: string;
+  evidence: string[];
+  interpretation: string;
+  previous: SnapshotPoint;
+  current: SnapshotPoint;
+  createdAt: string;
+};
+
+export type SnapshotComparison = {
+  previous: SnapshotPoint | null;
+  current: SnapshotPoint;
+  reserveChangePct: number | null;
+  samePool: boolean;
+  alerts: WatchAlert[];
+};
+
+export type WatchedToken = { mint: string; addedAt: string; active: boolean; lastCheckedAt: string | null };
+export type WatchItem = WatchedToken & {
+  latest: SnapshotPoint | null;
+  comparison: SnapshotComparison | null;
+  alertCount: number;
+};
+export type WatchList = {
+  mode: "supabase" | "local fallback";
+  notice: string;
+  tokens: WatchItem[];
+  alerts: WatchAlert[];
+  limit: number;
+};
+export type CheckResult = {
+  mode: WatchList["mode"];
+  notice: string;
+  checkedAt: string;
+  cached: boolean;
+  results: { mint: string; outcome: "checked" | "cached" | "failed"; comparison: SnapshotComparison | null; error?: string }[];
+};

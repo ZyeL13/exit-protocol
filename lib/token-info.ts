@@ -1,4 +1,5 @@
 import type { AuthorityEvidence, TokenInfoEvidence } from "@/lib/types";
+import { validMint, tokenText } from "@/lib/input";
 
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -23,8 +24,11 @@ function authority(value: unknown): AuthorityEvidence {
   // Real /info responses use "no" for revoked authorities, not null.
   // Null/missing/"unknown" must stay unknown; an actual public key is live.
   if (value === false || value === "no" || value === "revoked") return { state: "revoked", address: null };
+  if (value === "11111111111111111111111111111111" || value === "1nc1nerator11111111111111111111111111111111") {
+    return { state: "revoked", address: null };
+  }
   if (value === true || value === "yes") return { state: "live", address: null };
-  if (typeof value === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value)) {
+  if (typeof value === "string" && validMint(value)) {
     return { state: "live", address: value };
   }
   return { state: "unknown", address: null };
@@ -37,6 +41,7 @@ export function parseTokenInfo(
   unavailableReason?: string
 ): TokenInfoEvidence {
   const raw = record(record(record(response).data).attributes);
+  for (const field of ["name", "symbol"]) if (typeof raw[field] === "string") raw[field] = tokenText(raw[field]);
   const available = Object.keys(raw).length > 0;
   const holders = record(raw.holders);
   const count = numeric(holders.count);

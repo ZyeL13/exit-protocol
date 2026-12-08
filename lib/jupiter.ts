@@ -1,6 +1,7 @@
 import "server-only";
 import { setTimeout as delay } from "node:timers/promises";
 import type { ExitQuote, InspectionData } from "@/lib/types";
+import { requestSignal } from "@/lib/budget";
 
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const ORDER_URL = "https://api.jup.ag/swap/v2/order";
@@ -43,10 +44,12 @@ export function sellAmountInBaseUnits(sellUsd: number, spotPriceUsd: number, dec
   return amount.toString();
 }
 
-async function quoteOnly(inputMint: string, amount: string): Promise<Record<string, unknown>> {
+async function quoteOnly(inputMint: string, amount: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   const task = queue.then(async () => {
+    signal?.throwIfAborted();
     const wait = nextRequestAt - Date.now();
-    if (wait > 0) await delay(wait);
+    if (wait > 0) await delay(wait, undefined, { signal });
+    signal?.throwIfAborted();
     nextRequestAt = Date.now() + 2_100;
     const params = new URLSearchParams({ inputMint, outputMint: USDC_MINT, amount });
     let response: Response;
@@ -56,7 +59,7 @@ async function quoteOnly(inputMint: string, amount: string): Promise<Record<stri
       response = await fetch(`${ORDER_URL}?${params}`, {
         headers: { Accept: "application/json" },
         cache: "no-store",
-        signal: AbortSignal.timeout(12_000)
+        signal: requestSignal(signal, 3_000)
       });
     } catch {
       throw new Error("Jupiter quote request timed out or could not reach the service.");
@@ -83,11 +86,21 @@ function context(sellUsd: number, reserve: number | null): string {
     : "CoinGecko primary-pool reserve context is N/A.";
 }
 
-export async function getExitQuotes(data: InspectionData): Promise<ExitQuote[]> {
+/** Pool context is attached after market reads finish; it never gates a quote request. */
+export function withReserveContext(quote: ExitQuote, reserve: number | null): ExitQuote {
+  const comparison = quote.status === "available"
+    ? `${context(quote.sellUsd, reserve)} Jupiter quotes ${quote.outputUsdc!.toFixed(6)} USDC, ${Math.abs(quote.priceImpactVsSpotPct!).toFixed(3)}% ${quote.priceImpactVsSpotPct! >= 0 ? "below" : "above"} the rounded input's $${quote.spotValueUsd!.toFixed(6)} value at CoinGecko spot. Total reserve cannot predict this routed output.`
+    : `${context(quote.sellUsd, reserve)} Jupiter quote unavailable: ${quote.reason} Reserve context cannot substitute for a quote.`;
+  return { ...quote, primaryReserveUsd: reserve, sellToReservePct: reserve !== null && reserve > 0 ? quote.sellUsd / reserve * 100 : null, comparison };
+}
+
+type QuoteData = Pick<InspectionData, "token"> & { metrics?: Pick<InspectionData["metrics"], "primaryLiquidityUsd"> };
+export async function getExitQuotes(data: QuoteData, signal?: AbortSignal, sizes: readonly number[] = SELL_SIZES): Promise<ExitQuote[]> {
   const { address, priceUsd, decimals } = data.token;
-  const reserve = data.metrics.primaryLiquidityUsd;
+  const reserve = data.metrics?.primaryLiquidityUsd ?? null;
   const quotes: ExitQuote[] = [];
-  for (const sellUsd of SELL_SIZES) {
+  for (const sellUsd of sizes) {
+    signal?.throwIfAborted();
     const base: ExitQuote = {
       sellUsd, source: SOURCE, status: "unavailable", reason: null,
       inputAmountRaw: null, inputTokenAmount: null, spotValueUsd: null,
@@ -104,7 +117,7 @@ export async function getExitQuotes(data: InspectionData): Promise<ExitQuote[]> 
       base.inputAmountRaw = sellAmountInBaseUnits(sellUsd, priceUsd, decimals);
       base.inputTokenAmount = Number(base.inputAmountRaw) / 10 ** decimals;
       base.spotValueUsd = base.inputTokenAmount * priceUsd;
-      const result = await quoteOnly(address, base.inputAmountRaw);
+      const result = await quoteOnly(address, base.inputAmountRaw, signal);
       if (result.error || result.errorCode !== undefined) {
         throw new Error("Jupiter reported a quote or route error; no usable exit quote was returned.");
       }
@@ -129,13 +142,13 @@ export async function getExitQuotes(data: InspectionData): Promise<ExitQuote[]> 
         router: typeof result.router === "string" ? result.router : null,
         feeBps: typeof result.feeBps === "number" && Number.isFinite(result.feeBps) ? result.feeBps : null,
         feeMint: typeof result.feeMint === "string" ? result.feeMint : null,
-        quotedAt: new Date().toISOString(),
-        comparison: `${base.comparison} Jupiter quotes ${outputUsdc.toFixed(6)} USDC, ${Math.abs(impact).toFixed(3)}% ${impact >= 0 ? "below" : "above"} the rounded input's $${base.spotValueUsd.toFixed(6)} value at CoinGecko spot. Total reserve cannot predict this routed output.`
+        quotedAt: new Date().toISOString()
       });
     } catch (error) {
+      signal?.throwIfAborted();
       const reason = error instanceof Error ? error.message : "Jupiter quote is unavailable.";
-      quotes.push({ ...base, reason, comparison: `${base.comparison} Jupiter quote unavailable: ${reason} Reserve context cannot substitute for a quote.` });
+      quotes.push({ ...base, reason });
     }
   }
-  return quotes;
+  return quotes.map(quote => withReserveContext(quote, reserve));
 }

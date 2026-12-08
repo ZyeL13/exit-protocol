@@ -6,11 +6,13 @@ Know your exit before you enter. A read-only forensic terminal and risk monitor 
 
 1. **INSPECT** — paste a mint; gather CoinGecko token, pool, holder, authority, and market evidence. Relative reserve bars keep pool context visible with the **both sides** qualifier beside the number.
 2. **STRESS TEST** — Jupiter quote-only requests for $100 / $1,000 / $10,000 inputs valued at CoinGecko spot. Each size shows availability, output, route evidence, and **Difference vs CoinGecko spot**, with absolute **above/below** wording.
-3. **ASSESSMENT** — OBSERVE / ELEVATED ATTENTION / INSUFFICIENT DATA, headline, **Evidence detected**, and plain-language **Interpretation**. Expand the observations for sources and limitations.
+3. **ASSESSMENT** — OBSERVE / ELEVATED ATTENTION / INSUFFICIENT DATA, headline, prominent **QUOTE HEALTH** for each exit size, **Evidence detected**, and plain-language **Interpretation**. Expand the observations for sources and limitations.
 4. **MONITOR** — shared watchlist, latest check time, last two stored observations, and PREVIOUS / CURRENT values side by side. **Check now** visibly requests a new check, subject to the cache and shared cooldown.
 5. **ALERT** — recorded deterioration with reasons, interpretation, and the precise previous/current pair. Price movement alone never creates an alert. Alerts appear in this page; no email or push delivery is implemented.
 
 The INSPECT dossier has sticky **OVERVIEW / POOL EVIDENCE / DATA NOTES** tabs. They organize inspection evidence; the five investigation steps remain visible in order. Use Left/Right or Home/End when a tab has focus. Below 700px, the full pool ledger uses cards with the same pool, DEX, reserve, and volume evidence; primary metrics and holder/authority facts use two columns. Assessment observations are numbered. Snapshot status stays outside the tab panels, and Jupiter stress tests, watchlist, comparisons, and alerts retain their own sections.
+
+The overview pins the primary pool first, followed by up to five other pools; its bars scale against the largest shown reserve. The full ledger retains all returned pools in their original order. **LOAD wSOL / BLESS / POPCAT** fill the mint input without bundled market figures. Follow [DEMO.md](DEMO.md) for the BLESS → POPCAT → clearly labelled controlled deterioration route; fresh live numbers remain coordinator placeholders until re-verification.
 
 ## Market-cap test categories
 
@@ -77,6 +79,8 @@ IP limits, the cold-work guard, Jupiter pacing, and the mint cache are **per ser
 ## Deterministic assessment and alert rules
 
 No pools or a null primary reserve → **INSUFFICIENT DATA**, even when volume is present. Otherwise attention is triggered by reserve **< $10,000**, provider-reported live mint/freeze authority, a positive honeypot flag, or **turnover >5× AND (primary reserve <$100,000 OR ≤2 returned pools)**. Exactly 5× does not trigger. System Program and the recognized incinerator authority are treated as unusable/revoked; missing authority remains unknown. OBSERVE means no configured attention threshold fired; it does not guarantee sellability. These heuristics are transparent and uncalibrated.
+
+Quote health is a separate conclusion and does not change that status. Each missing size retains `failureKind` and its human-readable reason: no route (HTTP 400/404, provider route error, or no positive output), timeout/unreachable (including invalid JSON), rate limit, missing sizing data, invalid sizing, invalid response, service rejection, or same-mint route not applicable. The existing available → unavailable alert uses this kind: timeout/rate-limit alerts explain the transient failure and ask for a retry; no-route alerts say the route was not returned. Quote-health text is included in monitoring `assessmentEvidence`, and types travel in the existing evidence JSON. No schema migration is needed; historical untyped failures remain explicitly unclassified.
 
 Each stored alert has mint, rule, headline, evidence bullets, interpretation, previous and current values, observation timestamps, and creation timestamp:
 

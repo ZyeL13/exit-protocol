@@ -139,7 +139,9 @@ uiReport.pools = Array.from({ length: 8 }, (_, index) => ({ ...uiReport.pools[0]
 uiReport.metrics.poolCount = 8; uiReport.metrics.baseTokenPoolCount = 8;
 uiReport.exitQuotes = [100, 1_000, 10_000].map((sellUsd, index) => ({ ...uiReport.exitQuotes[0], sellUsd,
   status: index === 2 ? "unavailable" : "available", reason: index === 2 ? "Fixture larger route unavailable" : null,
+  failureKind: index === 2 ? "no-route" : null,
   priceImpactVsSpotPct: index ? 0.8 : -0.8, router: `fixture-router-${index}` }));
+uiReport.assessment = buildAssessment(uiReport, uiReport.exitQuotes);
 const rendered = () => renderedCache ??= render(uiReport);
 let renderedCache: Rendered | undefined;
 

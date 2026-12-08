@@ -145,6 +145,7 @@ test("B1: a stalled Jupiter request gets the retuned 3s timeout and explicit una
   };
   const quotes = await withBudget(signal => getExitQuotes(evidence(), signal, [1_000]));
   assert.equal(quotes[0].status, "unavailable");
+  assert.equal(quotes[0].failureKind, "timeout-or-unreachable");
   assert.match(quotes[0].reason!, /timed out/);
   assert.ok(requestMs >= 2_900 && requestMs < 4_000, `Jupiter abort ${requestMs.toFixed(1)}ms`);
   t.diagnostic(`OFFLINE stalled Jupiter fetch aborted after ${requestMs.toFixed(1)}ms.`);

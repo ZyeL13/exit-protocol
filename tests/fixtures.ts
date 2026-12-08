@@ -9,7 +9,7 @@ export const FIXTURE_MINT = "So11111111111111111111111111111111111111112";
 
 export function evidence(reserve = 120_000, inspectedAt = "2026-12-08T12:00:00.000Z", mint = FIXTURE_MINT): InspectionEvidence {
   const quote: ExitQuote = {
-    sellUsd: 1_000, source: "Jupiter Swap API v2 /order (quote only)", status: "available", reason: null,
+    sellUsd: 1_000, source: "Jupiter Swap API v2 /order (quote only)", status: "available", reason: null, failureKind: null,
     inputAmountRaw: "10000000000", inputTokenAmount: 10, spotValueUsd: 1_000, outputUsdc: 999, executionPriceUsd: 99.9,
     priceImpactVsSpotPct: 0.1, router: "fixture", routeLabels: [], feeBps: null, feeMint: null, quotedAt: inspectedAt,
     primaryReserveUsd: reserve, sellToReservePct: 1_000 / reserve * 100, comparison: "Controlled fixture; not a market observation."

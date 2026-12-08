@@ -5,8 +5,8 @@ import { Activity, AlertTriangle, ArrowUpRight, Crosshair, Radar, ScanSearch, Sh
 import { money, short, time } from "@/lib/presentation";
 import type { CheckResult, InspectionReport, SnapshotPoint, WatchAlert, WatchList } from "@/lib/types";
 import { AssessmentPanel, Empty, ExitQuotes, InspectionDossier, Status } from "./report-evidence";
+import { MintPresets } from "./mint-presets";
 
-const DEMO_TOKEN = "So11111111111111111111111111111111111111112";
 const steps = ["INSPECT", "STRESS TEST", "ASSESSMENT", "MONITOR", "ALERT"];
 
 async function api<T>(path: string, body?: object): Promise<T> {
@@ -91,7 +91,7 @@ export default function Home() {
           <label htmlFor="mint">SOLANA TOKEN MINT</label>
           <div className="input-row"><input id="mint" value={address} onChange={event => setAddress(event.target.value)} placeholder="Paste a token mint address…" spellCheck={false} maxLength={44} required/><button disabled={loading || watchBusy}>{loading ? "INSPECTING…" : "INSPECT TOKEN"}<ArrowUpRight size={15}/></button></div>
         </form>
-        <div className="input-foot"><span>POOLS · HOLDERS · AUTHORITY · MARKET CONDITION</span><button className="text-button" onClick={() => setAddress(DEMO_TOKEN)}>LOAD wSOL ↗</button></div>
+        <div className="input-foot"><span>POOLS · HOLDERS · AUTHORITY · MARKET CONDITION</span><MintPresets onSelect={setAddress}/></div>
         {error && <p className="error-line" role="alert"><AlertTriangle size={14}/>{error}</p>}
         {loading && <div className="loading-panel" role="status"><Activity size={16}/><span>GATHERING EVIDENCE AND QUOTES · UP TO 9 SECONDS</span></div>}
       </div>

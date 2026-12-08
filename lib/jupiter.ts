@@ -1,6 +1,6 @@
 import "server-only";
 import { setTimeout as delay } from "node:timers/promises";
-import type { ExitQuote, InspectionData } from "@/lib/types";
+import type { ExitQuote, InspectionData, QuoteFailureKind } from "@/lib/types";
 import { requestSignal } from "@/lib/budget";
 
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -8,6 +8,13 @@ const ORDER_URL = "https://api.jup.ag/swap/v2/order";
 const SOURCE = "Jupiter Swap API v2 /order (quote only)" as const;
 const SELL_SIZES = [100, 1_000, 10_000];
 const U64_MAX = BigInt("18446744073709551615");
+
+class QuoteFailure extends Error {
+  constructor(readonly kind: QuoteFailureKind, message: string) {
+    super(message);
+    this.name = "QuoteFailure";
+  }
+}
 
 // Current docs: https://developers.jup.ag/docs/swap (checked 2026-12-08).
 // Keyless /order is limited to 0.5 RPS. Share one queue across inspections in
@@ -34,13 +41,13 @@ function decimalFraction(value: number): { numerator: bigint; denominator: bigin
 
 /** Exact integer arithmetic avoids unsafe Number multiplication at high decimals. */
 export function sellAmountInBaseUnits(sellUsd: number, spotPriceUsd: number, decimals: number): string {
-  if (!Number.isSafeInteger(sellUsd) || sellUsd <= 0) throw new Error("Sell size must be a positive whole dollar amount.");
-  if (!Number.isFinite(spotPriceUsd) || spotPriceUsd <= 0) throw new Error("CoinGecko spot price is missing or non-positive.");
-  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 255) throw new Error("Token decimals are unavailable or invalid.");
+  if (!Number.isSafeInteger(sellUsd) || sellUsd <= 0) throw new QuoteFailure("invalid-sizing", "Sell size must be a positive whole dollar amount.");
+  if (!Number.isFinite(spotPriceUsd) || spotPriceUsd <= 0) throw new QuoteFailure("missing-sizing-data", "CoinGecko spot price is missing or non-positive.");
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 255) throw new QuoteFailure("missing-sizing-data", "Token decimals are unavailable or invalid.");
   const price = decimalFraction(spotPriceUsd);
   const amount = BigInt(sellUsd) * price.denominator * (BigInt(10) ** BigInt(decimals)) / price.numerator;
-  if (amount <= BigInt(0)) throw new Error("Sell size rounds below one token base unit.");
-  if (amount > U64_MAX) throw new Error("Sell amount exceeds Solana's unsigned 64-bit token amount limit.");
+  if (amount <= BigInt(0)) throw new QuoteFailure("invalid-sizing", "Sell size rounds below one token base unit.");
+  if (amount > U64_MAX) throw new QuoteFailure("invalid-sizing", "Sell amount exceeds Solana's unsigned 64-bit token amount limit.");
   return amount.toString();
 }
 
@@ -62,18 +69,20 @@ async function quoteOnly(inputMint: string, amount: string, signal?: AbortSignal
         signal: requestSignal(signal, 3_000)
       });
     } catch {
-      throw new Error("Jupiter quote request timed out or could not reach the service.");
+      throw new QuoteFailure("timeout-or-unreachable", "Jupiter quote request timed out or could not reach the service.");
     }
     if (!response.ok) {
       const reason = response.status === 429 ? "keyless rate limit reached; retry later"
         : response.status === 400 || response.status === 404 ? "no route or invalid quote request"
           : "quote service rejected the request";
-      throw new Error(`Jupiter HTTP ${response.status}: ${reason}.`);
+      const kind: QuoteFailureKind = response.status === 429 ? "rate-limited"
+        : response.status === 400 || response.status === 404 ? "no-route" : "service-rejected";
+      throw new QuoteFailure(kind, `Jupiter HTTP ${response.status}: ${reason}.`);
     }
     try {
       return record(await response.json());
     } catch {
-      throw new Error("Jupiter returned an invalid JSON quote response.");
+      throw new QuoteFailure("timeout-or-unreachable", "Jupiter returned an invalid JSON quote response.");
     }
   });
   queue = task.then(() => undefined, () => undefined);
@@ -102,7 +111,7 @@ export async function getExitQuotes(data: QuoteData, signal?: AbortSignal, sizes
   for (const sellUsd of sizes) {
     signal?.throwIfAborted();
     const base: ExitQuote = {
-      sellUsd, source: SOURCE, status: "unavailable", reason: null,
+      sellUsd, source: SOURCE, status: "unavailable", reason: null, failureKind: null,
       inputAmountRaw: null, inputTokenAmount: null, spotValueUsd: null,
       outputUsdc: null, executionPriceUsd: null, priceImpactVsSpotPct: null,
       router: null, routeLabels: [], feeBps: null, feeMint: null, quotedAt: null,
@@ -111,23 +120,24 @@ export async function getExitQuotes(data: QuoteData, signal?: AbortSignal, sizes
       comparison: context(sellUsd, reserve)
     };
     try {
-      if (priceUsd === null || priceUsd <= 0) throw new Error("CoinGecko spot price is missing or non-positive; no quote was requested.");
-      if (decimals === null) throw new Error("Token decimals are N/A in both CoinGecko token and /info responses; no quote was requested.");
-      if (address === USDC_MINT) throw new Error("Input is already USDC; a same-mint exit route is not applicable.");
+      if (priceUsd === null || !Number.isFinite(priceUsd) || priceUsd <= 0) throw new QuoteFailure("missing-sizing-data", "CoinGecko spot price is missing or non-positive; no quote was requested.");
+      if (decimals === null) throw new QuoteFailure("missing-sizing-data", "Token decimals are N/A in both CoinGecko token and /info responses; no quote was requested.");
+      if (address === USDC_MINT) throw new QuoteFailure("not-applicable", "Input is already USDC; a same-mint exit route is not applicable.");
       base.inputAmountRaw = sellAmountInBaseUnits(sellUsd, priceUsd, decimals);
       base.inputTokenAmount = Number(base.inputAmountRaw) / 10 ** decimals;
       base.spotValueUsd = base.inputTokenAmount * priceUsd;
       const result = await quoteOnly(address, base.inputAmountRaw, signal);
       if (result.error || result.errorCode !== undefined) {
-        throw new Error("Jupiter reported a quote or route error; no usable exit quote was returned.");
+        throw new QuoteFailure("no-route", "Jupiter reported a quote or route error; no usable exit quote was returned.");
       }
       if (result.inputMint !== address || result.outputMint !== USDC_MINT || result.inAmount !== base.inputAmountRaw) {
-        throw new Error("Jupiter quote did not match the requested input mint, USDC output, or exact base-unit amount.");
+        throw new QuoteFailure("invalid-response", "Jupiter quote did not match the requested input mint, USDC output, or exact base-unit amount.");
       }
       if (typeof result.outAmount !== "string" || !/^\d+$/.test(result.outAmount)
-        || BigInt(result.outAmount) <= BigInt(0) || BigInt(result.outAmount) > U64_MAX) {
-        throw new Error("Jupiter returned no positive USDC output amount; route unavailable.");
+        || BigInt(result.outAmount) <= BigInt(0)) {
+        throw new QuoteFailure("no-route", "Jupiter returned no positive USDC output amount; route unavailable.");
       }
+      if (BigInt(result.outAmount) > U64_MAX) throw new QuoteFailure("invalid-response", "Jupiter output exceeds Solana's unsigned 64-bit token amount limit.");
       const outputUsdc = Number(result.outAmount) / 1_000_000;
       const executionPriceUsd = outputUsdc / base.inputTokenAmount;
       const impact = (priceUsd - executionPriceUsd) / priceUsd * 100;
@@ -146,8 +156,9 @@ export async function getExitQuotes(data: QuoteData, signal?: AbortSignal, sizes
       });
     } catch (error) {
       signal?.throwIfAborted();
-      const reason = error instanceof Error ? error.message : "Jupiter quote is unavailable.";
-      quotes.push({ ...base, reason });
+      const failureKind = error instanceof QuoteFailure ? error.kind : "invalid-response";
+      const reason = error instanceof QuoteFailure ? error.message : "Jupiter returned an unusable quote response.";
+      quotes.push({ ...base, reason, failureKind });
     }
   }
   return quotes.map(quote => withReserveContext(quote, reserve));

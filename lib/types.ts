@@ -63,11 +63,15 @@ export type InspectionData = {
   };
 };
 
+export type QuoteFailureKind = "no-route" | "timeout-or-unreachable" | "rate-limited" | "missing-sizing-data"
+  | "invalid-sizing" | "invalid-response" | "service-rejected" | "not-applicable";
+
 export type ExitQuote = {
   sellUsd: number;
   source: "Jupiter Swap API v2 /order (quote only)";
   status: "available" | "unavailable";
   reason: string | null;
+  failureKind: QuoteFailureKind | null;
   inputAmountRaw: string | null;
   inputTokenAmount: number | null;
   /** Rounded-down input valued at the CoinGecko spot; may differ slightly from sellUsd. */
@@ -89,6 +93,8 @@ export type ExitQuote = {
 export type Assessment = {
   status: "INSUFFICIENT DATA" | "OBSERVE" | "ELEVATED ATTENTION";
   headline: string;
+  /** Quote availability is a separate conclusion; it never changes the structural status. */
+  quoteHealth: { headline: string; details: string[] };
   evidenceDetected: string[];
   interpretation: string;
   observations: string[];
@@ -125,6 +131,8 @@ export type SnapshotPoint = {
   status: Assessment["status"];
   quote1000: "available" | "unavailable" | "not checked";
   quoteReason: string | null;
+  /** Optional for historical stored alert points that predate typed failures. */
+  quoteFailureKind?: QuoteFailureKind | null;
   assessmentEvidence: string[];
 };
 

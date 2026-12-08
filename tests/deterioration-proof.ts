@@ -4,6 +4,7 @@
  */
 import { writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
+import { buildAssessment } from "../lib/analyzer";
 import { withBudget } from "../lib/budget";
 import { checkWatch, listWatch } from "../lib/watch";
 import { watchStore } from "../lib/watch-store";
@@ -26,7 +27,11 @@ async function main() {
     const point = evidence(reserve, new Date().toISOString(), mint);
     point.token.name = "CONTROLLED DETERIORATION FIXTURE";
     point.token.symbol = "FIXTURE";
-    if (unavailable) { point.exitQuotes[0].status = "unavailable"; point.exitQuotes[0].reason = "Controlled fixture route loss (not a real Jupiter response)"; }
+    if (unavailable) {
+      point.exitQuotes[0].status = "unavailable"; point.exitQuotes[0].failureKind = "no-route";
+      point.exitQuotes[0].reason = "Controlled fixture route loss (not a real Jupiter response)";
+      point.assessment = buildAssessment(point, point.exitQuotes);
+    }
     const started = performance.now();
     const result = await withBudget(signal => checkWatch(watchStore(signal), signal, async () => inspection(point)));
     receipts.push({ label, wallMs: performance.now() - started, result });

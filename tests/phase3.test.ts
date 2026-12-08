@@ -143,6 +143,7 @@ test("all transition rules store evidence, previous/current points, and stable r
   const previous = snapshotPoint(evidence());
   const after = evidence(8_000, "2026-12-08T12:02:00.000Z"); after.pools = [];
   after.exitQuotes[0].status = "unavailable"; after.exitQuotes[0].reason = "fixture route unavailable";
+  after.exitQuotes[0].failureKind = "no-route"; after.assessment = buildAssessment(after, after.exitQuotes);
   const current = snapshotPoint(after);
   const result = compareSnapshots(previous, current);
   assert.deepEqual(result.alerts.map(row => row.rule).sort(), ["STATUS_ELEVATED", "PRIMARY_POOL_DISAPPEARED", "QUOTE_UNAVAILABLE"].sort());
@@ -165,6 +166,7 @@ test("monitor pipeline: baseline → 33.3% reserve loss/status flip/quote loss �
   const before = inspection(evidence(12_000));
   const after = inspection(evidence(8_000, "2026-12-08T12:02:00.000Z"));
   after.exitQuotes[0].status = "unavailable"; after.exitQuotes[0].reason = "controlled fixture route unavailable";
+  after.exitQuotes[0].failureKind = "no-route"; after.assessment = buildAssessment(after, after.exitQuotes);
   const baseline = await checkWatch(memory.store, signal, async () => before);
   assert.equal(baseline.results[0].comparison?.alerts.length, 0);
   memory.nextWindow();
@@ -175,6 +177,7 @@ test("monitor pipeline: baseline → 33.3% reserve loss/status flip/quote loss �
   assert.equal(memory.savedAlerts.size, 3); assert.equal(memory.inserts(), 2);
   memory.nextWindow();
   const same = inspection(evidence(8_000, "2026-12-08T12:04:00.000Z")); same.exitQuotes[0].status = "unavailable";
+  same.exitQuotes[0].failureKind = "no-route"; same.assessment = buildAssessment(same, same.exitQuotes);
   assert.equal((await checkWatch(memory.store, signal, async () => same)).results[0].comparison?.alerts.length, 0);
   assert.equal(memory.savedAlerts.size, 3);
   console.log("Controlled two-snapshot proof: $12,000 OBSERVE/available → $8,000 ELEVATED ATTENTION/unavailable; −33.3333%; 3 alert rules, then 0 on unchanged evidence.");

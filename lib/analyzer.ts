@@ -1,4 +1,5 @@
 import type { Assessment, ExitQuote, InspectionData } from "@/lib/types";
+import { quoteFailureLabel, spotDifference } from "@/lib/presentation";
 export type { Assessment } from "@/lib/types";
 
 // Phase 1 wSOL evidence: $14.32M primary reserve, 20 returned pools, 5.59x
@@ -39,7 +40,7 @@ export function buildAssessment(data: InspectionData, exitQuotes: ExitQuote[] = 
   if (data.metrics.poolCount === 0) {
     observations.push("No pools were returned for this token by the current CoinGecko query.");
     limitations.push("Without pool evidence, liquidity health cannot be assessed.");
-    return assessmentDetails(data, "INSUFFICIENT DATA", observations, limitations);
+    return assessmentDetails(data, "INSUFFICIENT DATA", observations, limitations, exitQuotes);
   }
 
   if (data.metrics.baseTokenPoolCount > 0) {
@@ -100,10 +101,23 @@ export function buildAssessment(data: InspectionData, exitQuotes: ExitQuote[] = 
       ? "ELEVATED ATTENTION"
       : "OBSERVE";
 
-  return assessmentDetails(data, status, observations, limitations);
+  return assessmentDetails(data, status, observations, limitations, exitQuotes);
 }
 
-function assessmentDetails(data: InspectionData, status: Assessment["status"], observations: string[], limitations: string[]): Assessment {
+function quoteHealth(quotes: ExitQuote[]): Assessment["quoteHealth"] {
+  const available = quotes.filter(quote => quote.status === "available").length;
+  const allThree = quotes.length === 3 && [100, 1_000, 10_000].every(size => quotes.some(quote => quote.sellUsd === size));
+  const headline = !quotes.length ? "No exit sizes checked"
+    : !available ? "No exit sizes quoted"
+      : available === quotes.length ? allThree ? "All three exit sizes quoted"
+        : quotes.length === 1 ? `The $${quotes[0].sellUsd.toLocaleString("en-US")} exit size quoted` : `All ${quotes.length} exit sizes quoted`
+        : `${available} of ${quotes.length} exit sizes quoted`;
+  return { headline, details: quotes.map(quote => quote.status === "available"
+    ? `$${quote.sellUsd.toLocaleString("en-US")} exit: live quote, ${quote.outputUsdc?.toLocaleString("en-US", { maximumFractionDigits: 6 })} USDC. Difference vs CoinGecko spot: ${spotDifference(quote.priceImpactVsSpotPct)}.`
+    : `$${quote.sellUsd.toLocaleString("en-US")} exit: unavailable. ${quoteFailureLabel(quote.failureKind)}: ${quote.reason ?? "no usable quote returned"}`) };
+}
+
+function assessmentDetails(data: InspectionData, status: Assessment["status"], observations: string[], limitations: string[], exitQuotes: ExitQuote[]): Assessment {
   const reserve = data.metrics.primaryLiquidityUsd;
   const evidenceDetected: string[] = [];
   if (data.metrics.poolCount === 0) evidenceDetected.push("CoinGecko returned no pool records.");
@@ -119,7 +133,7 @@ function assessmentDetails(data: InspectionData, status: Assessment["status"], o
   if (data.tokenInfo.honeypot === true) evidenceDetected.push("CoinGecko /info reports a positive honeypot flag.");
   if (!evidenceDetected.length) evidenceDetected.push("No configured attention threshold fired in the available reserve, turnover, and authority evidence.");
   return {
-    status, observations, limitations, evidenceDetected,
+    status, observations, limitations, evidenceDetected, quoteHealth: quoteHealth(exitQuotes),
     headline: status === "INSUFFICIENT DATA" ? "Reserve evidence incomplete"
       : reserve !== null && reserve < 10_000 ? `Primary pool reserve $${reserve.toLocaleString("en-US", { maximumFractionDigits: 2 })}`
         : status === "ELEVATED ATTENTION" ? "Exit conditions require attention" : "No attention threshold detected",

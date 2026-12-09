@@ -150,6 +150,32 @@ Input units = floor(`sell USD / spot USD × 10^decimals`), computed with integer
 
 Data by CoinGecko. Assessments, comparisons, and alert rules are computed by EXIT PROTOCOL.
 
+## How CoinGecko API is used
+
+CoinGecko Onchain (GeckoTerminal) data is the core of every inspection — the
+app has no other market-data source. One inspect starts three concurrent
+CoinGecko reads (`/tokens/{mint}`, `/tokens/{mint}/pools`, `/tokens/{mint}/info`
+on `solana`, via `pro-api.coingecko.com` with the server-side Analyst key):
+spot price and decimals size the exit simulations; pool reserves and volumes
+pick the primary pool and feed turnover; market cap assigns the test-category
+tier; holders, top-10 share, mint/freeze authority, GT Score, and the
+honeypot flag feed the deterministic assessment. Monitoring reuses the same
+reads to compare stored observations. Labels, tiers, and alert rules are
+EXIT PROTOCOL's own computation — GT Score is the only scored provider field
+and is labelled as such. Attribution "Data by CoinGecko" appears in the UI
+and in this README.
+
+## How Solana is used
+
+Solana is the chain being inspected. Every input is a Solana mint address;
+every pool is a Solana DEX pool (Raydium, Orca, Meteora, PumpSwap, and others
+returned by CoinGecko); exit capacity is tested with read-only Jupiter Swap
+API v2 `/order` quotes into USDC (no taker, no signing, no execution, no
+wallet connection). Input sizing uses the token's Solana decimals with integer
+arithmetic checked against the u64 limit; mint/freeze authority evidence
+comes from the provider's Solana token info. The app never sends a Solana
+transaction — it inspects exit evidence before a human decides to enter.
+
 ## Hobby scheduling
 
 **Yes — daily Vercel Cron is included in Hobby.** [`vercel.json`](vercel.json) configures `0 0 * * *` (UTC) at `/api/watch/cron`. The [official Cron usage/pricing docs](https://vercel.com/docs/cron-jobs/usage-and-pricing) limit Hobby cron expressions to once per day and per-hour accuracy: this can run anywhere from 00:00 to 00:59 UTC. The [management docs](https://vercel.com/docs/cron-jobs/manage-cron-jobs) confirm GET invocation, the same function-duration limit, and no automatic retry. More frequent monitoring remains the visible **Check now** button; this daily cadence is not continuous protection.

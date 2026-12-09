@@ -2,18 +2,46 @@
 
 Use **LOAD BLESS**, then **INSPECT TOKEN**; repeat with **LOAD POPCAT**. Presets fill only the mint input. Show each report's observation timestamp and cache label, primary pool's pinned row, $1,000 USDC output, and prominent quote-health conclusion beside the assessment. Market cap groups the examples; pool reserves and quotes establish the contrast. Data by CoinGecko; quotes by Jupiter. Follow the [three-minute shot list](DEMO-VIDEO-SHOTLIST.md) for clicks and narration.
 
-## Recorded live contrast — re-verify before recording
+## Recorded live contrast — TAKE 5 (recorded 2026-12-09 08:33–08:35 UTC / 15:33–15:35 WIB)
 
-**Yè-verified live observations, 2026-12-09 ~04:18 UTC (9 Dec 11:18 WIB). Re-verify before recording.** Timestamps below are the app's `inspectedAt` values from that run. Preserve these recorded figures; capture any changed numbers with a new timestamp before recording. (Previous recorded run: 2026-12-08 ~17:47 UTC — BLESS $1,000 → 837.03 USDC, POPCAT $1,000 → 996.18 USDC; superseded by the run below. Run before that: 2026-12-08 ~15:05 UTC — BLESS $1,000 → 822.92 USDC, POPCAT $1,000 → 1,002.98 USDC.)
+**Take-5 figures (video `docs/demo-video.mp4`, 152 s, 2:32).** Recorded before
+the voiceover was written, so the narration matches these frames exactly
+(strict-review fix #2). BLESS was pre-warmed (inspect + interpret before the
+recording browser launched) with an inference check — the cached synthesis had
+to contain a Phase 6.2 comparison sentence; POPCAT was **not** pre-warmed —
+its report and AGENT INTERPRETATION synthesis are live on camera
+(`PANELS: BLESS=ai POPCAT=ai`). BLESS panel inference verified on screen
+("A 10,000 exit size is larger than the 4,622.02 primary reserve."); POPCAT's
+panel is a plain paraphrase with NO inference — the recorder log's
+"POPCAT inference=true" was a false positive from the panel label word
+"above" ("evidence above"); the checker now strips the fixed labels. A
+legibility zoom was injected for the recording (quote outputs 30px, headline
+34px, interpretation 17px — raised from 15px after the take-4 review);
+screenshots 03/04 were retaken with the zoom on. Beat-8 caption shows raw
+API `priceImpactVsSpotPct` values (positive = below spot, negative = above
+spot) without direction words — the narration and the on-screen cards state
+the directions in words. The receipt runs on a SECOND page (created during
+beat 9, rendered + settled before its clip starts) and the two raw videos are
+concatenated (app 0–132s + receipt 20s); the video ends on the receipt with a
+fade-out at 151–152s — no return to the app, no hero jump (take-4's ending
+defect, fixed).
 
 | Token / full mint | Fresh observation UTC | Market cap | Primary reserve (both sides) | $1,000 → USDC | Status / quote health |
 | --- | --- | --- | --- | --- | --- |
-| BLESS `A1t2UviBYwyfYZDJyKY2W6Td8ritgsCriUDuNaAQN49S` | 2026-12-09T04:17:54.390Z | $27,572,438.90 | $4,622.02 | 858.96 USDC | ELEVATED ATTENTION / "All three exit sizes quoted" |
-| POPCAT `7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr` | 2026-12-09T04:18:00.695Z | $24,622,377.65 | $2,006,470.78 | 999.23 USDC | OBSERVE / "All three exit sizes quoted" |
+| BLESS `A1t2UviBYwyfYZDJyKY2W6Td8ritgsCriUDuNaAQN49S` | 2026-12-09T08:33:37.572Z (CACHED OBSERVATION) | $10M–$50M tier (exact figure not visible in the recorded frames) | $4,622.02 (Meteora) | 847.33 USDC | ELEVATED ATTENTION / "All three exit sizes quoted" |
+| POPCAT `7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr` | 2026-12-09T08:35:00.849Z (NEW OBSERVATION) | $24,447,141.24 | $2,013,336.24 (Raydium) | 998.96 USDC | OBSERVE / "All three exit sizes quoted" |
 
-Contrast beat for the recording: BLESS $10,000 → 2,578.38 USDC (−74.22% vs CoinGecko spot) vs POPCAT $10,000 → 9,977.93 USDC (−0.22% vs spot). BLESS $100 → 97.50 USDC (−2.50%); POPCAT $100 → 99.94 USDC (−0.06%).
+Contrast beat for the recording: BLESS $10,000 → 2,699.74 USDC (73.00% below
+spot) vs POPCAT $10,000 → 9,975.17 USDC (0.25% below spot). BLESS $100 →
+95.19 USDC (4.81% below spot); POPCAT $100 → 99.91 USDC (0.09% below spot).
+BLESS $1,000 → 847.33 USDC (15.27% below spot); POPCAT $1,000 → 998.96 USDC
+(0.10% below spot). This run's quotes are all below spot — a below-spot quote
+reflects fees, routing, timing, or stale prices, not a guaranteed discount.
+Both recorded market caps fall in **$10M–$50M**.
 
-Both recorded market caps fall in **$10M–$50M**. For the $1,000 exit, the recorded differences are **14.10% below spot** for BLESS and **0.08% below spot** for POPCAT. Quote availability and the structural status answer separate questions: BLESS was ELEVATED ATTENTION with all three quotes available. Prior coordinator cold inspections took about **5.5–6.1 seconds** (Phase 4: BLESS 5.64 s; POPCAT 6.13 s. Phase 5: three sequential cold inspects in 18.4 s total, ~6.1 s each), not a current latency promise. Keep the loading state in the dry-run timing.
+Previous recorded run (take 4, 2026-12-09 ~07:20 UTC): BLESS $1,000 →
+895.31 USDC, POPCAT $1,000 → 1,002.11 USDC; BLESS $10,000 → 2,674.51 USDC
+(−73.25%), POPCAT $10,000 → 10,012.58 USDC (+0.13%). Superseded by take 5.
 
 ## Historical planning reference
 

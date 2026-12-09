@@ -5,6 +5,7 @@ export type InterpretInput = {
   inspectedAt: string;
   status: Assessment["status"];
   primaryReserveUsd: number | null;
+  marketCapUsd: number | null;
   quotes: { sizeUsd: number; outputUsdc: number | null; differencePct: number | null; available: boolean }[];
   evidence: string[];
   interpretation: string;
@@ -16,6 +17,7 @@ export function interpretationInput(report: InspectionReport): InterpretInput {
   return {
     address: report.token.address, inspectedAt: report.inspectedAt, status: report.assessment.status,
     primaryReserveUsd: report.metrics.primaryLiquidityUsd,
+    marketCapUsd: report.token.marketCapUsd,
     quotes: report.exitQuotes.map(quote => ({
       sizeUsd: quote.sellUsd, outputUsdc: quote.outputUsdc, differencePct: quote.priceImpactVsSpotPct,
       available: quote.status === "available"

@@ -40,6 +40,7 @@ test("PHASE6: strict malformed input returns 400 without a provider call", async
     null, [], {}, { ...valid, extra: true }, { ...valid, address: "bad" }, { ...valid, address: ` ${valid.address}` },
     { ...valid, inspectedAt: "yesterday" }, { ...valid, inspectedAt: "2026-02-30T06:00:00.000Z" },
     { ...valid, status: "SAFE" }, { ...valid, primaryReserveUsd: "120000" }, { ...valid, primaryReserveUsd: -1 },
+    { ...valid, marketCapUsd: "27572438.9" }, { ...valid, marketCapUsd: -1 },
     { ...valid, interpretation: " " }, { ...valid, evidence: [" "] }, { ...valid, evidence: [123] },
     { ...valid, evidence: Array(33).fill("evidence") }, { ...valid, evidence: ["x".repeat(2_001)] },
     { ...valid, quotes: valid.quotes.slice(1) }, { ...valid, quotes: [...valid.quotes, valid.quotes[0]] },
@@ -56,6 +57,8 @@ test("PHASE6: strict malformed input returns 400 without a provider call", async
   assert.throws(() => validateInterpretInput({ ...valid, quotes: [{ ...valid.quotes[0], differencePct: NaN }, ...valid.quotes.slice(1)] }), /input is invalid/);
   const unknowns = { ...valid, primaryReserveUsd: null, quotes: valid.quotes.map(quote => ({ ...quote, outputUsdc: null, differencePct: null, available: false })) };
   assert.deepEqual(validateInterpretInput(unknowns), unknowns);
+  assert.deepEqual(validateInterpretInput({ ...valid, marketCapUsd: 27_572_438.9 }), { ...valid, marketCapUsd: 27_572_438.9 });
+  assert.deepEqual(validateInterpretInput({ ...valid, marketCapUsd: null }), { ...valid, marketCapUsd: null });
   assert.equal(calls, 0);
 });
 
@@ -104,7 +107,7 @@ test("PHASE6: prompt includes only supplied evidence and code rejects invented n
   assert.match(messages[0].content, /never invent/); assert.match(messages[0].content, /No financial advice/);
   assert.match(messages[0].content, /status is immutable/);
   assert.deepEqual(JSON.parse(messages[1].content.split("\n")[1]), {
-    status: body.status, primaryReserveUsd: body.primaryReserveUsd, quotes: body.quotes, evidence: body.evidence
+    status: body.status, primaryReserveUsd: body.primaryReserveUsd, marketCapUsd: body.marketCapUsd, quotes: body.quotes, evidence: body.evidence
   });
   assert.equal(acceptableSynthesis(synthesis, body), true);
   assert.equal(acceptableSynthesis("The $100 exit has a 99 USDC quote. Watch the next quote and both-sides reserve evidence.", body), true);

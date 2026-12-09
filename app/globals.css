@@ -59,3 +59,8 @@
   .tier-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
   .token-category{align-items:flex-start;flex-direction:column;gap:8px}
 }
+
+.compact-facts dd,.evidence-facts dd,.pool-card-facts dd{max-width:100%;white-space:nowrap;overflow-x:auto;overscroll-behavior-inline:contain}
+.input-row input{font-size:clamp(10px,1.56vw,12px)}
+@media(max-width:900px){.input-row{flex-direction:column}}
+@media(max-width:600px){.input-row input{padding:16px 6px}}

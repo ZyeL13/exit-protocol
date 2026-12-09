@@ -122,6 +122,19 @@ test("PHASE6: prompt includes only supplied evidence and code rejects invented n
   ]) assert.equal(acceptableSynthesis(bad, body), false, String(bad));
 });
 
+test("PHASE6: synthesis never echoes JSON field names or boolean values (live Vercel finding)", () => {
+  const body = input();
+  assert.match(interpretationMessages(body)[0].content, /Never mention JSON field names/);
+  assert.equal(acceptableSynthesis("The $1,000 exit quotes 999 USDC. Watch the next quote and both-sides reserve evidence.", body), true);
+  for (const bad of [
+    "The outputUsdc is 999. Watch the next quote and both-sides reserve evidence.",
+    "The quotes show availability true. Watch the next quote and both-sides reserve evidence.",
+    "The quotes show availability false. Watch the next quote and both-sides reserve evidence.",
+    "The primaryReserveUsd is 120,000. Watch the next quote and both-sides reserve evidence.",
+    "The sizeUsd is 1,000. Watch the next quote and both-sides reserve evidence."
+  ]) assert.equal(acceptableSynthesis(bad, body), false, String(bad));
+});
+
 test("PHASE6: null/empty final content and provider failures fall back without reasoning or error leaks", async t => {
   process.env.DEEPSEEK_API_KEY = "offline-placeholder";
   const logs: unknown[][] = [];
@@ -133,6 +146,7 @@ test("PHASE6: null/empty final content and provider failures fall back without r
     () => Response.json({ error: "private upstream failure" }, { status: 503 }),
     () => { throw new Error("private network failure offline-placeholder"); },
     () => aiResponse("You should sell now. Watch the reserve."),
+    () => aiResponse("The outputUsdc is 999. Watch the next quote and both-sides reserve evidence."),
     () => aiResponse(synthesis.replace("120,000", "77777")),
     () => Response.json({ choices: [{ finish_reason: "length", message: { content: synthesis } }] })
   ];

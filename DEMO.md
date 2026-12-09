@@ -4,16 +4,16 @@ Use **LOAD BLESS**, then **INSPECT TOKEN**; repeat with **LOAD POPCAT**. Presets
 
 ## Recorded live contrast — re-verify before recording
 
-**Coordinator-verified live observations after the Phase 5 push, 2026-12-08 ~17:47 UTC (9 Dec 00:47 WIB). Re-verify before recording.** Timestamps below are the app's `inspectedAt` values from that run. Preserve these recorded figures; the coordinator should capture any changed numbers with a new timestamp before recording. (Previous recorded run: 2026-12-08 ~15:05 UTC — BLESS $1,000 → 822.92 USDC, POPCAT $1,000 → 1,002.98 USDC; superseded by the run below.)
+**Yè-verified live observations, 2026-12-09 ~04:18 UTC (9 Dec 11:18 WIB). Re-verify before recording.** Timestamps below are the app's `inspectedAt` values from that run. Preserve these recorded figures; capture any changed numbers with a new timestamp before recording. (Previous recorded run: 2026-12-08 ~17:47 UTC — BLESS $1,000 → 837.03 USDC, POPCAT $1,000 → 996.18 USDC; superseded by the run below. Run before that: 2026-12-08 ~15:05 UTC — BLESS $1,000 → 822.92 USDC, POPCAT $1,000 → 1,002.98 USDC.)
 
 | Token / full mint | Fresh observation UTC | Market cap | Primary reserve (both sides) | $1,000 → USDC | Status / quote health |
 | --- | --- | --- | --- | --- | --- |
-| BLESS `A1t2UviBYwyfYZDJyKY2W6Td8ritgsCriUDuNaAQN49S` | 2026-12-08T17:47:49.858Z | $32,203,538.88 | $4,622.02 | 837.03 USDC | ELEVATED ATTENTION / "All three exit sizes quoted" |
-| POPCAT `7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr` | 2026-12-08T17:47:56.185Z | $24,013,658.26 | $1,990,266.69 | 996.18 USDC | OBSERVE / "All three exit sizes quoted" |
+| BLESS `A1t2UviBYwyfYZDJyKY2W6Td8ritgsCriUDuNaAQN49S` | 2026-12-09T04:17:54.390Z | $27,572,438.90 | $4,622.02 | 858.96 USDC | ELEVATED ATTENTION / "All three exit sizes quoted" |
+| POPCAT `7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr` | 2026-12-09T04:18:00.695Z | $24,622,377.65 | $2,006,470.78 | 999.23 USDC | OBSERVE / "All three exit sizes quoted" |
 
-Contrast beat for the recording: BLESS $10,000 → 3,005.50 USDC (−69.94% vs CoinGecko spot) vs POPCAT $10,000 → 9,947.43 USDC (−0.53% vs spot). BLESS $100 → 91.20 USDC (−8.80%); POPCAT $100 → 99.63 USDC (−0.37%).
+Contrast beat for the recording: BLESS $10,000 → 2,578.38 USDC (−74.22% vs CoinGecko spot) vs POPCAT $10,000 → 9,977.93 USDC (−0.22% vs spot). BLESS $100 → 97.50 USDC (−2.50%); POPCAT $100 → 99.94 USDC (−0.06%).
 
-Both recorded market caps fall in **$10M–$50M**. For the $1,000 exit, the recorded differences are **16.30% below spot** for BLESS and **0.38% below spot** for POPCAT. Quote availability and the structural status answer separate questions: BLESS was ELEVATED ATTENTION with all three quotes available. Prior coordinator cold inspections took about **5.5–6.1 seconds** (Phase 4: BLESS 5.64 s; POPCAT 6.13 s. Phase 5: three sequential cold inspects in 18.4 s total, ~6.1 s each), not a current latency promise. Keep the loading state in the dry-run timing.
+Both recorded market caps fall in **$10M–$50M**. For the $1,000 exit, the recorded differences are **14.10% below spot** for BLESS and **0.08% below spot** for POPCAT. Quote availability and the structural status answer separate questions: BLESS was ELEVATED ATTENTION with all three quotes available. Prior coordinator cold inspections took about **5.5–6.1 seconds** (Phase 4: BLESS 5.64 s; POPCAT 6.13 s. Phase 5: three sequential cold inspects in 18.4 s total, ~6.1 s each), not a current latency promise. Keep the loading state in the dry-run timing.
 
 ## Historical planning reference
 

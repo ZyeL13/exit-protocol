@@ -12,7 +12,23 @@ Know your exit before you enter. A read-only forensic terminal and risk monitor 
 
 The INSPECT dossier has sticky **OVERVIEW / POOL EVIDENCE / DATA NOTES** tabs. They organize inspection evidence; the five investigation steps remain visible in order. Use Left/Right or Home/End when a tab has focus. Below 700px, the full pool ledger uses cards with the same pool, DEX, reserve, and volume evidence; primary metrics and holder/authority facts use two columns. Assessment observations are numbered. Snapshot status stays outside the tab panels, and Jupiter stress tests, watchlist, comparisons, and alerts retain their own sections.
 
-The overview pins the primary pool first, followed by up to five other pools; its bars scale against the largest shown reserve. The full ledger retains all returned pools in their original order. **LOAD wSOL / BLESS / POPCAT** fill the mint input without bundled market figures. [DEMO.md](DEMO.md) records the coordinator's 2026-12-08 22:05 WIB BLESS/POPCAT observations and the clearly labelled controlled deterioration route. **Re-verify before recording.** The [three-minute shot list](DEMO-VIDEO-SHOTLIST.md) uses those timestamped observations.
+The overview pins the primary pool first, followed by up to five other pools; its bars scale against the largest shown reserve. The full ledger retains all returned pools in their original order. **LOAD wSOL / BLESS / POPCAT** fill the mint input without bundled market figures. [DEMO.md](DEMO.md) records the 2026-12-09 04:17–04:18 UTC BLESS/POPCAT observations and the clearly labelled controlled deterioration route. The [three-minute demo video](docs/demo-video.mp4) records that route; the [three-minute shot list](DEMO-VIDEO-SHOTLIST.md) documents its clicks and narration.
+
+## Demo video
+
+[Three-minute demo video](docs/demo-video.mp4) (1440×900, H.264 + AAC, 2:59): a real screen recording of the live app following [DEMO-VIDEO-SHOTLIST.md](DEMO-VIDEO-SHOTLIST.md) — BLESS → POPCAT → controlled deterioration receipt. Narration figures are the timestamped [DEMO.md](DEMO.md) observations (2026-12-09 04:17–04:18 UTC); on-screen figures are the recording-time observations, same statuses, within ~0.4%.
+
+## Screenshots
+
+Live-token captures show timestamped observations; re-verify the values before relying on them. The deterioration proof is a controlled fixture.
+
+![wSOL overview with the observation timestamp, both-sides primary reserve, and pinned primary pool row.](docs/screenshots/01-wsol-overview.png)
+![wSOL full pool ledger showing returned pool addresses, DEX labels, reserves, and volumes.](docs/screenshots/02-wsol-pool-evidence.png)
+![Reverified BLESS exit quotes and assessment, with QUOTE HEALTH distinct from structural status.](docs/screenshots/03-bless-exit-assessment.png)
+![Reverified POPCAT exit quotes and assessment, with its timestamp and spot-difference wording.](docs/screenshots/04-popcat-exit-assessment.png)
+![Controlled fixture, not live market data: $12,000 to $8,000 same-pool reserve change and the three alert rules.](docs/screenshots/05-controlled-deterioration.png)
+![wSOL overview at 390px with readable sticky evidence tabs and two-column primary facts.](docs/screenshots/06-mobile-wsol-390.png)
+![wSOL pool evidence at 390px showing readable pool cards and reserve/volume facts.](docs/screenshots/07-mobile-pool-cards-390.png)
 
 ## Market-cap test categories
 

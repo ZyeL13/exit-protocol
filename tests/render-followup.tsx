@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import Home from "../app/page";
 import { MintPresets } from "../app/mint-presets";
-import { AssessmentPanel, ExitQuotes, InspectionDossier } from "../app/report-evidence";
+import { AgentInterpretationView, AssessmentPanel, ExitQuotes, InspectionDossier } from "../app/report-evidence";
 import type { InspectionReport } from "../lib/types";
 
 const { renderToStaticMarkup } = createRequire(import.meta.url)("react-dom/server") as {
@@ -23,5 +23,10 @@ process.stdout.write(JSON.stringify({
   home: renderToStaticMarkup(<Home/>),
   dossier: renderToStaticMarkup(<InspectionDossier report={report}/>),
   quotes: renderToStaticMarkup(<ExitQuotes report={report}/>),
-  assessment: renderToStaticMarkup(<AssessmentPanel report={report} comparison={null} watchBusy={false} onWatch={() => {}}/>)
+  assessment: renderToStaticMarkup(<AssessmentPanel report={report} comparison={null} watchBusy={false} onWatch={() => {}}/>),
+  agentInterpretation: {
+    loading: renderToStaticMarkup(<AgentInterpretationView result={null}/>),
+    ai: renderToStaticMarkup(<AgentInterpretationView result={{ text: "Synthesis fixture.", source: "ai" }}/>),
+    deterministic: renderToStaticMarkup(<AgentInterpretationView result={{ text: "Deterministic fixture.", source: "deterministic" }}/>)
+  }
 }));
